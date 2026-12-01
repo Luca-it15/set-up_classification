@@ -89,7 +89,9 @@ if (inaccessiblePaths.length) document.limitations.push({ id: 'lim_inaccessible_
     applicable_tool_ids: toolAnalysis.resolution.applicable_tool_ids.filter(id => applicableInstructions([item], id, configuredWorkspace.task_path || '.', toolModes).length),
     selector: item.selector ?? null, activation: item.activation, scope: instructionScope(item) === '.' ? '.' : reportPath(instructionScope(item))
   }));
-  snapshot.instruction_references = structuredClone(document.extensions['ai-setup-classifier.instruction-references'].data);
+  snapshot.instruction_references = document.extensions['ai-setup-classifier.instruction-references'].data;
+  // The snapshot owns integrity-checked references; the legacy extension locates them.
+  document.extensions['ai-setup-classifier.instruction-references'].data = { snapshot_path: 'org.awdf.description.snapshot.instruction_references' };
   snapshot.id = snapshotId(snapshot);
   document.extensions[DESCRIPTION_KEY] = {
     version: '2.0.0', snapshot,

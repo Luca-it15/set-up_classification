@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { snapshotId } from './snapshot.mjs';
 import { analyzeInstructionLinks, inspectInstructionReferences, applicableInstructions as applicableInstructionsForTask, instructionScope } from './instruction-links.mjs';
-import { analyzeAiToolSetup, setupSkillOwner } from './ai-tool-rules.mjs';
+import { analyzeAiToolSetup, setupSkillOwners } from './ai-tool-rules.mjs';
 import { collectWorkspace } from './collect-workspace.mjs';
 import { discoverSetup } from './setup-discovery.mjs';
 import { writeDescription } from './write-description.mjs';
@@ -16,12 +16,16 @@ import { isSensitiveSource, sensitiveRelativePath, redactSensitiveText } from '.
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-export function describeWorkspace(args = process.argv.slice(2)) {
-const requestedRoot = path.resolve(args[0] || '.');
+export function describeWorkspace(args = process.argv.slice(2), {
+  settingsOverride = null, companionOutput = null, extraFolders = [], defaultToolModes = {},
+  publish = (document, filename) => writeDescription(document, filename)
+} = {}) {
+const summary = args.includes('--summary');
+args = args.filter(arg => arg !== '--summary');
 const output = path.resolve(args[1] || 'ai-setup.json');
 const settingsPath = path.resolve(args[2] || 'ai-setup-settings.json');
-let settings = null;
-if (fs.existsSync(settingsPath)) {
+let settings = settingsOverride;
+if (!settings && fs.existsSync(settingsPath)) {
   try { settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8')); }
   catch { throw new Error(`Settings non validi: ${settingsPath}`); }
 }
@@ -34,13 +38,14 @@ if (settings) {
   }
 }
 if (!settings || !settings.initialized || !settings.workspace?.folders?.length) {
-  throw new Error(`Workspace non configurato. Apri Settings nell'app oppure compila ${settingsPath} prima della scansione.`);
+  throw new Error(`Workspace non configurato. Inizializza ${settingsPath} prima della scansione.`);
 }
 const settingsBase = path.dirname(settingsPath);
 const relativeFolders = settings?.workspace?.folders?.filter(folder => !path.isAbsolute(folder)) || [];
 if (relativeFolders.length) throw new Error(`Il workspace deve usare path assoluti. Correggi: ${relativeFolders.join(', ')}`);
-const roots = (settings?.workspace?.folders?.length ? settings.workspace.folders : [requestedRoot])
-  .map(folder => path.resolve(settingsBase, folder));
+const roots = [...settings.workspace.folders, ...extraFolders]
+  .map(folder => path.resolve(settingsBase, folder))
+  .filter((folder, index, folders) => folders.findIndex(item => path.relative(item, folder) === '') === index);
 for (const folder of roots) if (!fs.existsSync(folder) || !fs.statSync(folder).isDirectory()) throw new Error(`Cartella workspace non trovata: ${folder}`);
 const root = roots[0];
 const rootLabels = new Map(roots.map((folder, index) => {
@@ -79,7 +84,7 @@ function reportPath(value) {
   if (pathPolicy === 'anonymized') return `[WORKSPACE_${roots.indexOf(owner) + 1}]${relative ? `/${relative}` : ''}${fragment}`;
   return `${roots.length > 1 ? `${rootLabels.get(owner)}${relative ? `/${relative}` : ''}` : (relative || '.')}${fragment}`;
 }
-const skip = new Set(['node_modules', 'dist', '.tmp-evidence-checks', '.git', '.vite', 'coverage', '.cache', '.pytest_cache', '__pycache__', 'venv', '.venv', 'site-packages', '.tools', 'target', 'vendor', '.sandbox', '.sandbox-bin', '.sandbox-secrets', '.tmp', 'tmp', 'cache', 'sessions', 'archived_sessions', 'sqlite', 'logs', 'memories', 'attachments', 'browser', 'computer-use', 'mcp-oauth-locks', 'process_manager', 'thread-writer-locks', 'visualizations', 'vendor_imports', ...(settings?.workspace?.excluded || [])]);
+const skip = new Set(['node_modules', '.repos', '.chatgpt-projects', 'dist', '.tmp-evidence-checks', '.git', '.vite', 'coverage', '.cache', '.pytest_cache', '__pycache__', 'venv', '.venv', 'site-packages', '.tools', 'target', 'vendor', '.sandbox', '.sandbox-bin', '.sandbox-secrets', '.tmp', 'tmp', 'cache', 'sessions', 'archived_sessions', 'sqlite', 'logs', 'memories', 'attachments', 'browser', 'computer-use', 'mcp-oauth-locks', 'process_manager', 'thread-writer-locks', 'visualizations', 'vendor_imports', ...(settings?.workspace?.excluded || [])]);
 const escapedGlob = value => value.replace(/[.+^${}()|[\]\\]/g, '\\$&').replaceAll('**', '::DOUBLE_STAR::').replaceAll('*', '[^/]*').replaceAll('::DOUBLE_STAR::', '.*').replaceAll('?', '[^/]');
 const exclusionRules = [...skip].map(value => String(value).replaceAll('\\', '/').replace(/^\.\//, '')).filter(Boolean);
 const userExclusionRules = (settings?.workspace?.excluded || []).map(value => String(value).replaceAll('\\', '/').replace(/^\.\//, '')).filter(Boolean);
@@ -95,7 +100,7 @@ function matchesExclusionRules(name, localRelative, rules) {
 }
 const isExcluded = (name, localRelative) => matchesExclusionRules(name, localRelative, exclusionRules);
 const isSensitiveFile = file => isSensitiveSource(file, roots);
-const { files: inventoryFiles, directories, inaccessiblePaths, excludedPaths, excludedPathDetails, repositoryRoots } = collectWorkspace({roots, rootLabels, output, settingsPath, isExcluded, isWithin});
+const { files: inventoryFiles, directories, inaccessiblePaths, excludedPaths, excludedPathDetails, repositoryRoots } = collectWorkspace({roots, rootLabels, output, settingsPath, companionOutput, isExcluded, isWithin});
 const orderedRepositoryRoots = [...repositoryRoots].sort((left, right) => right.length - left.length);
 for (const file of inventoryFiles) {
   file.repositoryRoot = orderedRepositoryRoots.find(candidate => isWithin(candidate, file.absolute)) || file.workspaceRoot;
@@ -208,12 +213,13 @@ if (declarations.length) {
   toolAnalysis.resolution.requested = 'auto';
   toolAnalysis.resolution.rule = 'Explicit tool roles; signatures corroborate configuration only. Declared runtime versions remain unverified.';
 }
-const toolModes = { ...Object.fromEntries(declarations.map(item => [item.id, item.mode])), ...configuredWorkspace.tool_modes };
+const toolModes = { ...defaultToolModes, ...Object.fromEntries(declarations.map(item => [item.id, item.mode])), ...configuredWorkspace.tool_modes };
 // Settings task paths are relative to each authorized workspace, not to the report.
 const workspaceTaskPath = (workspaceRoot, taskPath = '.') => roots.length > 1
   ? path.posix.join(rootLabels.get(workspaceRoot), taskPath.replaceAll('\\', '/')) : taskPath;
+const aggregateRepositoryScopes = workspaceRoot => (configuredWorkspace.task_path || '.') === '.' && [...repositoryRoots].filter(repo => repo !== workspaceRoot && isWithin(workspaceRoot, repo)).length > 1;
 function applicableInstructions(artifacts, toolId, taskPath = '.', modes = {}) {
-  return artifacts.filter(item => applicableInstructionsForTask([item], toolId, workspaceTaskPath(item.file.workspaceRoot, taskPath), modes).length);
+  return artifacts.filter(item => applicableInstructionsForTask([item], toolId, workspaceTaskPath(item.file.workspaceRoot, taskPath), modes, aggregateRepositoryScopes(item.file.workspaceRoot)).length);
 }
 function referenceStatus(target, file) {
   if (excludedPaths.some(excluded => target === excluded || target.startsWith(excluded + '/'))) return 'excluded';
@@ -325,8 +331,12 @@ for (const artifact of toolAnalysis.artifacts.filter(item => item.category === '
   const behaviorComponent = components.find(component => component.id === instructionComponentIds.get(artifact));
   if (!behaviorComponent) continue;
   const text = safeText(artifact.file);
+  const pathSelector = artifact.selectorMode === 'global' ? null : artifact.selector;
   const ruleCount = text.split(/\r?\n/).filter(line => /^\s*(?:[-*]|\d+\.)\s+/.test(line)).length;
   Object.assign(behaviorComponent, semanticDetails(text), {
+    activation: artifact.kind === 'document'
+      ? { mode: pathSelector ? 'conditional' : 'always', triggers: [{ type: pathSelector ? 'path_glob' : artifact.scopeKey?.startsWith('user') ? 'user_scope' : 'directory_scope', value: Array.isArray(pathSelector) ? pathSelector.join(',') : pathSelector || reportPath(instructionScope(artifact)) }] }
+      : { mode: 'conditional', triggers: [{ type: 'other', value: artifact.enforcementKey }] },
     properties: { ...behaviorComponent.properties, extracted_from: reportPath(artifact.path), rule_count: ruleCount }
   });
 }
@@ -408,20 +418,45 @@ const skillRegistrations = toolAnalysis.artifacts.filter(item => item.format ===
 for (const skill of components.filter(item => item.kind === 'skill' && item.subtype !== 'skill_collection')) {
   const file = fileRecordIndex.get(rawComponentPaths.get(skill.id));
   if (!file) continue;
-  const owner = setupSkillOwner(file);
+  const owners = setupSkillOwners(file);
   const registrations = skillRegistrations.filter(entry => entry.absolute === file.absolute || isWithin(entry.absolute, file.absolute));
   const disabled = registrations.some(entry => entry.disabled);
-  const sourceId = referenceToolComponentIds.get(registrations.length ? 'codex' : owner);
-  if (owner || registrations.length) skill.properties.owner_tool_id = registrations.length ? 'codex' : owner;
+  const availableTools = registrations.length ? [...new Set(['codex', ...owners])] : owners;
+  skill.properties.recognized_tool_ids = availableTools;
+  if (availableTools.length === 1) skill.properties.owner_tool_id = availableTools[0];
   if (disabled) { skill.properties.disabled = true; skill.properties.connection_ready = false; }
   if (registrations.length) {
     skill.properties.usage_status = 'configured';
     skill.evidence_ids.push(...registrations.map(entry => addEvidence('configuration', entry.artifact.path, 'Registrazione esplicita della skill nel tool.')));
   }
-  if (!sourceId || disabled || skill.properties?.sensitive_content_excluded) continue;
+  if (disabled || skill.properties?.sensitive_content_excluded) continue;
+  for (const toolId of availableTools) {
+  const sourceId = referenceToolComponentIds.get(toolId);
+  if (!sourceId) continue;
   relationships.push({id:`rel_available_${sourceId}_${skill.id}`,source_id:sourceId,target_id:skill.id,type:'uses',
     description:'Skill presente nel catalogo del tool e disponibile in base al task; esecuzione non verificata.',
-    confidence:.5,verification_status:'declared_only',evidence_ids:[...skill.evidence_ids,...registrations.map(entry => addEvidence('configuration',entry.artifact.path,'Registrazione esplicita della skill nel tool.'))],properties:{relation_kind:registrations.length ? 'configured' : 'available'}});
+    confidence:.5,verification_status:'declared_only',evidence_ids:[...skill.evidence_ids,...registrations.map(entry => addEvidence('configuration',entry.artifact.path,'Registrazione esplicita della skill nel tool.'))],properties:{relation_kind:registrations.length && toolId === 'codex' ? 'configured' : 'available'}});
+  }
+}
+// Copies retain their paths and scope; name equality does not prove an override.
+const skillCopies = new Map();
+for (const skill of components.filter(item => item.kind === 'skill')) {
+  const canonical = skill.name.toLowerCase().trim();
+  if (!skillCopies.has(canonical)) skillCopies.set(canonical, []);
+  skillCopies.get(canonical).push(skill);
+}
+for (const [canonical, copies] of skillCopies) for (const skill of copies) {
+  skill.properties.canonical_skill_name = canonical;
+  if (copies.length < 2) continue;
+  skill.properties.copy_component_ids = copies.filter(copy => copy.id !== skill.id).map(copy => copy.id);
+  skill.properties.precedence = 'unresolved_client_and_task_dependent';
+  const raw = rawComponentPaths.get(skill.id);
+  const file = fileRecordIndex.get(raw);
+  skill.properties.catalog_scope = file && ['.codex', '.agents', '.claude', '.copilot'].includes(path.basename(file.workspaceRoot)) ? 'user_catalog' : /^\.(?:codex|agents|claude|github)\/skills\//.test(file?.repositoryRelative || '') ? 'project_catalog' : 'linked_catalog';
+  const first = copies[0];
+  if (first.id !== skill.id) relationships.push({ id: `rel_copy_${first.id}_${skill.id}`, source_id: first.id, target_id: skill.id, type: 'references',
+    description: 'Skill con lo stesso nome canonico; precedenza dipendente dal client e dal task, non verificata.', confidence: .5,
+    verification_status: 'declared_only', evidence_ids: [...first.evidence_ids, ...skill.evidence_ids], properties: { relation_kind: 'structural', mechanism: 'same_canonical_skill_name' } });
 }
 // Only explicitly reached resources are represented. Corpus members remain metadata.
 const representedResourcePaths = new Set(components.map(component => rawComponentPaths.get(component.id)));
@@ -432,7 +467,8 @@ for (const resource of discovery.resources) {
   const purpose = index ? textDetails(index).description : null;
   const skillCatalog = resource.members.some(file => /(?:^|\/)SKILL\.md$/i.test(file.relative));
   if (representedResourcePaths.has(resource.relative)) continue;
-  addComponent('folder', skillCatalog ? 'linked_skill_catalog' : 'documentation_collection', path.basename(resource.absolute), resource.relative, skillCatalog ? 'skills' : 'documentation',
+  const documentCorpus = documents.length >= 2 && (index || !resource.members.some(file => /\.(?:[cm]?[jt]sx?|py|go|rs|java|cpp|cs)$/i.test(file.relative)));
+  addComponent('folder', skillCatalog ? 'linked_skill_catalog' : documentCorpus ? 'documentation_collection' : 'linked_resource', path.basename(resource.absolute), resource.relative, skillCatalog ? 'skills' : documentCorpus ? 'documentation' : 'other',
     purpose || `Risorsa collegata dalle istruzioni o dalla configurazione; ${documents.length} documenti rilevati senza importare il corpus.`, {
       properties: { document_count: documents.length, discovery_status: 'linked',
         index_present: documents.some(file => /^(?:index|readme)\.md$/i.test(path.basename(file.relative))),
@@ -630,9 +666,9 @@ const analyses = roots.map(workspaceRoot => analyzeInstructionLinks({
   toolIds: toolAnalysis.resolution.applicable_tool_ids,
   readText: safeText,
   taskPath: workspaceTaskPath(workspaceRoot, configuredWorkspace.task_path || '.'),
-  toolModes, files: [...files, ...discovery.resources.map(item => ({ relative: item.relative }))],
+  toolModes, aggregateRepositoryScopes: aggregateRepositoryScopes(workspaceRoot), files: [...files, ...discovery.resources.map(item => ({ relative: item.relative }))],
   intended: intendedByRoot.get(workspaceRoot),
-  incomplete: inaccessiblePaths.length > 0 || toolAnalysis.artifacts.filter(item => item.file.workspaceRoot === workspaceRoot && item.recognizedToolIds.includes('codex') && item.category === 'behavior_contract').reduce((sum,item) => sum + Buffer.byteLength(safeText(item.file)), 0) > 32768
+  incomplete: inaccessiblePaths.length > 0
 }));
 const linkAnalysis = { ...analyses[0], task_path: configuredWorkspace.task_path || '.' };
 for (const key of ['bindings', 'gaps', 'references', 'records']) linkAnalysis[key] = analyses.flatMap(item => item[key]);
@@ -683,44 +719,50 @@ for (const collection of components.filter(item => (item.kind === 'knowledge_bas
       : /(?:topic[ _-]*routing|routing[ _-]*topic).*\.md$/i.test(name) ? 'topic_routing' : null;
     return role ? [{ component_id: item.id, path: item.path, role }] : [];
   });
-  // A setup-wide scan can contain instructions for child repositories outside
-  // the current task. Preserve their scoped corpus declarations as availability,
-  // without manufacturing a current-task contract.
+  // A located corpus with an explicit consultation declaration is still a
+  // knowledge base when the contract is uncertain or outside the task scope.
   if (collection.kind !== 'knowledge_base' && entryPoints.length) {
     const declarations = discovery.references.filter(ref => (ref.target_path === rawComponentPaths.get(collection.id)
       || entryPoints.some(entry => entry.path === reportPath(ref.target_path)))
       && ref.operational && !ref.optional && !ref.configured && ref.status === 'present'
-      && /^(?:read|consult|use|search|leggi|consulta|usa|cerca|leggere|consultare|usare|cercare)$/i.test(ref.action || '')
-      && !ref.conditions.some(item => item.type === 'unresolved'));
+      && /^(?:read|consult|use|search|leggi|consulta|usa|cerca|leggere|consultare|usare|cercare)$/i.test(ref.action || ''));
     const qualified = declarations.flatMap(ref => {
       const origin = [ref.source_path, ...ref.reference_chain.toReversed()].map(source => toolAnalysis.artifacts.find(item => item.path === source && item.category === 'behavior_contract')).find(Boolean);
       if (!origin) return [];
-      return toolAnalysis.resolution.applicable_tool_ids.filter(toolId =>
-        applicableInstructionsForTask([origin], toolId, instructionScope(origin), toolModes).length
-        && !applicableInstructions([origin], toolId, configuredWorkspace.task_path || '.', toolModes).length
-      ).map(toolId => ({ ref, origin, toolId }));
+      return toolAnalysis.resolution.applicable_tool_ids.flatMap(toolId => {
+        const applicable = applicableInstructions([origin], toolId, configuredWorkspace.task_path || '.', toolModes).length > 0;
+        if (!applicable && !applicableInstructionsForTask([origin], toolId, instructionScope(origin), toolModes).length) return [];
+        return [{ ref, origin, toolId, applicable }];
+      });
     }).filter((item, index, all) => all.findIndex(other => other.toolId === item.toolId
       && other.origin.path === item.origin.path && other.ref.source_path === item.ref.source_path
       && other.ref.line === item.ref.line) === index);
     if (qualified.length) {
       collection.kind = 'knowledge_base';
       collection.subtype = 'managed_document_corpus';
-      Object.assign(collection.properties, { setup_category: 'knowledge_bases', qualification: 'scoped_consultation_declaration',
+      const applicable = qualified.some(item => item.applicable);
+      if (applicable) {
+        collection.description = `${collection.properties.purpose ? collection.properties.purpose + '. ' : ''}Consultazione indicata nelle istruzioni. Obbligo da verificare.`;
+      }
+      Object.assign(collection.properties, { setup_category: 'knowledge_bases',
+        qualification: applicable ? 'consultation_declared' : 'scoped_consultation_declaration',
         definition_standard: 'managed_retrievable_corpus_v1', knowledge_item_count: collection.properties.document_count,
         retrieval_mechanism: 'filesystem_collection',
-        consultation_declarations: qualified.map(({ref, origin, toolId}) => ({ tool_id: toolId, source_path: reportPath(ref.source_path),
-          line: ref.line, scope: reportPath(instructionScope(origin)), conditions: ref.conditions, applicable_to_current_task: false,
+        consultation_declarations: qualified.map(({ref, origin, toolId, applicable}) => ({ tool_id: toolId, source_path: reportPath(ref.source_path),
+          line: ref.line, scope: reportPath(instructionScope(origin)), conditions: ref.conditions, applicable_to_current_task: applicable,
           reference_chain: ref.reference_chain.map(reportPath) })) });
       collection.tags = ['knowledge_bases'];
-      for (const {ref, origin, toolId} of qualified) {
+      for (const {ref, origin, toolId, applicable} of qualified) {
         const ev = addEvidence('instruction_file', ref.source_path, ref.excerpt);
         evidence.find(item => item.id === ev).location = `line:${ref.line}`;
         collection.evidence_ids.push(ev);
         const properties = { relation_kind: 'available', instruction_path: reportPath(ref.source_path), line: ref.line,
-          scope: reportPath(instructionScope(origin)), conditions: ref.conditions, applicable_to_current_task: false, declared_obligation: false };
+          scope: reportPath(instructionScope(origin)), conditions: ref.conditions, applicable_to_current_task: applicable, declared_obligation: false };
         const sources = [referenceToolComponentIds.get(toolId), ...components.filter(item => item.subtype !== 'reference_ai_coding_tool' && rawComponentPaths.get(item.id) === ref.source_path).map(item => item.id)].filter(Boolean);
-        for (const source of sources) relationships.push({ id: `rel_scoped_${source}_${collection.id}_${ref.line}_${toolId}`, source_id: source,
-          target_id: collection.id, type: 'references', description: 'Consultazione dichiarata nello scope del progetto; istruzioni non applicabili al task corrente.',
+        const declarationId = eid(JSON.stringify([ref.source_path, origin.path, ref.line]));
+        for (const source of sources) relationships.push({ id: `rel_scoped_${source}_${collection.id}_${toolId}_${declarationId}`, source_id: source,
+          target_id: collection.id, type: 'references', description: applicable ? 'Consultazione indicata nelle istruzioni applicabili. Obbligo da verificare.'
+            : 'Consultazione dichiarata nello scope del progetto; istruzioni non applicabili al task corrente.',
           confidence: .9, verification_status: 'declared_only', evidence_ids: [ev], properties });
       }
     }
@@ -807,8 +849,34 @@ snapshot.static_contracts = structuredClone(contracts);
 snapshot.tool_context = { requested: toolAnalysis.resolution.requested, status: toolAnalysis.resolution.status, applicable_tool_ids: toolAnalysis.resolution.applicable_tool_ids, primary_tool_ids: toolAnalysis.resolution.primary_tool_ids, declarations, tool_modes: toolModes, profiles: toolAnalysis.profiles, purpose: configuredWorkspace.purpose || null };
 snapshot.id = snapshotId(snapshot);
 const sanitizedDocument = assembleDescription({toolAnalysis, declarations, referenceToolComponentIds, analysisLevel, now, pathPolicy, roots, configuredWorkspace, root, skip, chatSamples, files, settings, components, relationships, workflows, evidence, referenceInspection, linkAnalysis, reportPath, redactPrompt, sanitizeDiagnosticMessage, inaccessiblePaths, excludedPathDetails, snapshot, toolModes, applicableInstructions});
-writeDescription(sanitizedDocument, output);
-console.log(`AWDF 2.0 description generated: ${output}`);
+publish(sanitizedDocument, output, settings);
+console.log(summary ? JSON.stringify({
+  ...descriptionSummary(sanitizedDocument),
+  ...(companionOutput ? { artifacts: { awdf: output, html: companionOutput } } : {})
+}) : `AWDF 2.0 description generated: ${output}`);
 
 return sanitizedDocument;
+}
+
+export function descriptionSummary(document) {
+  const description = document.extensions['org.awdf.description'];
+  const context = description.snapshot.tool_context;
+  const counts = {};
+  for (const component of document.components) {
+    const category = component.properties?.setup_category || component.kind;
+    counts[category] ||= {};
+    counts[category][component.subtype] = (counts[category][component.subtype] || 0) + 1;
+  }
+  const contracts = {};
+  for (const record of description.snapshot.static_contracts.records) contracts[record.status] = (contracts[record.status] || 0) + 1;
+  return { report_id: document.metadata.report_id, format_version: document.format_version,
+    authorized_folders: document.scope.authorized_folders, primary_tool_keys: context.primary_tool_ids,
+    applicable_tool_keys: context.applicable_tool_ids, task_path: description.snapshot.context.task_path,
+    components: counts, source_coverage: { instruction_sources: description.instruction_sources.length,
+      applicable_sources: description.instruction_sources.filter(source => source.applicable_tool_ids.length).length,
+      captured: description.instruction_sources.filter(source => source.content_status === 'captured').length,
+      snapshot_files: description.snapshot.files.length },
+    resource_contracts: { counts: contracts, required: description.snapshot.static_contracts.records.filter(record => record.required === true).map(record => ({ target_id: record.target_id, tool_id: record.tool_id, scope: record.scope, status: record.status })) },
+    unverified_items: document.unverified_items.reduce((counts, item) => { counts[item.code] = (counts[item.code] || 0) + 1; return counts; }, {}),
+    limitations: document.limitations };
 }

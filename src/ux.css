@@ -74,3 +74,12 @@
 @media (max-width:760px) { .header-actions { width:100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } .header-actions button { font-size:12px; padding:10px 8px; } .view-tabs { gap:6px; } .view-tabs [role=tab] { flex:1 1 auto; font-size:12px; } .content-controls { align-items:stretch; flex-direction:column; gap:8px; } .content-controls > p { margin:0; } .load-error { align-items:start; flex-direction:column; } .simulator-page form { padding:16px; } .evaluation-hero { align-items:start; flex-direction:column; } }
 
 .settings-fields{margin:0;padding:0;border:0;min-width:0}
+
+.description-scan { margin: 0 24px 16px; padding: 18px 20px; border: 1px solid var(--ui-border); border-radius: 16px; background: var(--ui-surface); overflow-wrap: anywhere; }
+.scan-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.scan-heading h2 { margin: 0 0 6px; font-size: 16px; }
+.scan-heading p, .scan-summary { margin: 6px 0; color: var(--ui-muted); font-size: 13px; }
+.scan-heading > button { flex-shrink: 0; min-width: 172px; }
+.scan-status { min-height: 24px; margin-top: 10px; font-size: 13px; }
+.description-scan details { margin-top: 10px; font-size: 13px; }
+@media (max-width: 600px) { .description-scan { margin: 0 12px 12px; padding: 14px; } .scan-heading { align-items: stretch; flex-direction: column; } }

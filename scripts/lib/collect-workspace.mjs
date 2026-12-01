@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { sensitiveRelativePath, isSensitiveSource } from './scan-safety.mjs';
-export function collectWorkspace({roots, rootLabels, output, settingsPath, isExcluded, isWithin}) {
+export function collectWorkspace({roots, rootLabels, output, settingsPath, companionOutput, isExcluded, isWithin}) {
+const ignoredFiles = new Set([output, settingsPath, companionOutput]);
 const files = [];
 const directories = [];
 const inaccessiblePaths = [];
@@ -36,7 +37,7 @@ function walk(dir, workspaceRoot) {
     const rootLabel = rootLabels.get(workspaceRoot);
     const relative = roots.length > 1 ? `${rootLabel}/${localRelative}` : localRelative;
     if (item.isDirectory()) walk(absolute, workspaceRoot);
-    if (item.isFile() && ![output, settingsPath].includes(path.resolve(absolute))) files.push({ absolute, relative, localRelative, workspaceRoot, isSymbolicLink: false, linkTarget: null });
+    if (item.isFile() && !ignoredFiles.has(path.resolve(absolute))) files.push({ absolute, relative, localRelative, workspaceRoot, isSymbolicLink: false, linkTarget: null });
     if (item.isSymbolicLink()) {
       try {
         const resolvedAbsolute = fs.realpathSync(absolute);
@@ -46,7 +47,7 @@ function walk(dir, workspaceRoot) {
           inaccessiblePaths.push({ path: localRelative, code: 'SYMLINK_TARGET_OUTSIDE_AUTHORIZED_SCOPE' });
         } else if (isSensitiveSource({ localRelative, linkTarget: resolvedAbsolute }, roots)) {
           excludeSensitive(relative);
-        } else if (targetStats.isFile() && ![output, settingsPath].includes(path.resolve(resolvedAbsolute))) {
+        } else if (targetStats.isFile() && !ignoredFiles.has(path.resolve(resolvedAbsolute))) {
           files.push({ absolute, resolvedAbsolute, relative, localRelative, workspaceRoot, isSymbolicLink: true, linkTarget: resolvedAbsolute });
         } else if (targetStats.isDirectory()) {
           inaccessiblePaths.push({ path: localRelative, code: 'SYMLINK_DIRECTORY_NOT_TRAVERSED' });

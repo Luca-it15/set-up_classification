@@ -1,3 +1,5 @@
+import { assessmentContext } from './assessment-context.mjs';
+import { descriptionSummary } from './lib/describe-workspace.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -130,4 +132,31 @@ test('Installer source contains exactly the three independently named skills',()
     assert.match(header[1],/^description: .{20,}$/m);
     assert.ok(content.length<15000);
   }
+});
+
+test('Compact summary and assessment context preserve scope, exact sources and integrity',()=>{
+  const {report,workspace,settingsFile,output}=fixture();
+  const summary=descriptionSummary(report);
+  assert.equal(summary.format_version,'2.0.0');
+  assert.equal(summary.task_path,'.');
+  assert.deepEqual(summary.primary_tool_keys,['codex']);
+  assert.ok(summary.source_coverage.captured>0);
+  assert.ok(summary.resource_contracts.counts.contract_present>0);
+  const result=spawnSync(process.execPath,['scripts/describe-setup.mjs','--summary',workspace,output,settingsFile],{encoding:'utf8'});
+  assert.equal(result.status,0,result.stderr);
+  assert.equal(JSON.parse(result.stdout).task_path,'.');
+  const snapshot=report.extensions['org.awdf.description'].snapshot;
+  assert.ok(snapshot.instruction_references.references.length);
+  assert.equal(report.extensions['ai-setup-classifier.instruction-references'].data.references,undefined);
+  const compact=assessmentContext(report,'codex');
+  assert.ok(!compact.components);
+  assert.equal(compact.snapshot_id,snapshot.id);
+  for(const source of compact.instruction_sources) {
+    const original=report.extensions['org.awdf.description'].instruction_sources.find(item=>item.path===source.path);
+    assert.deepEqual(source.blocks,original.blocks.map(block=>block.evidence));
+  }
+  assert.throws(()=>assessmentContext(report,'not-a-tool'));
+  const tampered=structuredClone(report);
+  tampered.extensions['org.awdf.description'].snapshot.instruction_references.issues.push({code:'tampered'});
+  assert.ok(validateAwdfDocument(tampered).length);
 });

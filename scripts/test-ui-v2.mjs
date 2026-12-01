@@ -24,6 +24,7 @@ try{
   try{browser=await chromium.launch({headless:true});}catch{browser=await chromium.launch({headless:true,channel:'msedge'});}
   const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
+  await page.route('**/api/describe',route=>route.fulfill({json:{status:'idle'}}));
   await page.route('**/api/report',route=>route.fulfill({json:null}));
   await page.route('**/api/settings',route=>route.fulfill({json:settings}));
   await page.goto('http://127.0.0.1:4317');
@@ -155,6 +156,7 @@ try{
   const recovery=await browser.newPage();
   recovery.on('pageerror',error=>errors.push(error.message));
   let unavailable=true;
+  await recovery.route('**/api/describe',route=>route.fulfill({json:{status:'idle'}}));
   await recovery.route('**/api/report',route=>unavailable?route.fulfill({status:503,json:{error:'Fixture startup failure'}}):route.fulfill({json:null}));
   await recovery.route('**/api/settings',route=>route.fulfill({json:{...settings,initialized:false,workspace:{...settings.workspace,folders:[]}}}));
   await recovery.goto('http://127.0.0.1:4317');
@@ -166,5 +168,6 @@ try{
   await recovery.getByRole('heading',{name:'Descrivi il tuo setup AI'}).waitFor();
   await recovery.waitForFunction(()=>!document.querySelector('.load-error'));
   await recovery.close();
+
   assert.deepEqual(errors,[]);console.log('UI v2 PASS: empty/example, graph/ELK, keyboard, imports, stale snapshot, simulation, mobile, reduced motion, builder, shared search, persistent filters, keyboard tabs, settings validation/draft recovery, startup retry');
 }finally{await browser?.close();await server.close();}

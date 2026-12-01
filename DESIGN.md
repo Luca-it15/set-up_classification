@@ -60,3 +60,7 @@ Reference: https://github.com/tt-a1i/archify (3.0.1). Its diagram renderer is in
 ## Shared UX controls
 
 Runtime styling in src/ux.css follows the canonical CSS tokens. ContentControls owns labeled, IME-safe search, clear with focus restoration, bounded twelve-item pagination, localized status labels and dates. App owns roving keyboard tabs, a skip link, retryable startup, persistent map state and import feedback. SettingsEditor permits closing with an in-memory draft, inline field errors, guarded saves and focus restoration. Only saved settings reach localStorage; unsaved edits trigger an unload guard. Busy saves disable edits to prevent draft loss. Static simulation shows when the prompt has changed since its last result.
+
+## Local description flow
+
+The map and description views share a compact local-scan panel with saved authorized folders, one stable “Genera descrizione” action and accessible status feedback. Keep the existing dark/light tokens, native details and shared notices. The empty state leads to local generation or import; AI sessions are not part of generation. A successful scan opens Description; failures retain the accepted report.

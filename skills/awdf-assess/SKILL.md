@@ -7,6 +7,8 @@ description: Evaluate applicable AI workspace instructions against a versioned s
 
 Use a validated AWDF 2.0 description. Require objective, task, relative task path and selected tool. For multiple primary tools produce separate artifacts. If the task path differs from the snapshot, regenerate the description for that scope. Do not run the user's task or modify their instructions.
 
+Run `node scripts/assessment-context.mjs ai-setup.json <TOOL>` and read its compact output instead of opening the full report. It validates the artifact and emits only applicable instruction citations, tool context and resource contracts; preserve unavailable/truncated status.
+
 Read `src/evaluator/catalog-registry.js` and its active JSON catalog in `src/evaluator/catalogs/` and the original instruction blocks in `org.awdf.description`. Catalog scores are project policy derived from official guidance, not vendor-issued ratings. Apply the selected tool's loading/scope rules and distinguish recommendations from technical requirements. Do not transfer a rule from one client to another merely because both are AI tools.
 
 Create a draft JSON with `report_id`, `snapshot_id`, `tool_id`, `objective`, `task`, `task_path`, and one `outcomes` entry per catalog criterion. Each entry has `criterion_id`, `status` (`evaluated`, `insufficient_evidence`, `not_applicable`), `score` (0/25/50/75/100 when evaluated; otherwise null), `rationale`, and `evidence` containing exact snapshot citations (`path`, `start_line`, `end_line`, `excerpt`).

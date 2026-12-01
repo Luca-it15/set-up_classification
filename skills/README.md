@@ -4,7 +4,7 @@ Le tre skill condividono il runtime del classificatore, ma producono artefatti s
 
 | Skill | Input | Output |
 |---|---|---|
-| [awdf-describe](awdf-describe/README.md) | Cartelle autorizzate e impostazioni | `ai-setup.json` AWDF 2.0 |
+| [awdf-describe](awdf-describe/README.md) | Workspace del task o impostazioni selezionate | `ai-setup.awdf` e `ai-setup.html` offline |
 | [awdf-assess](awdf-assess/README.md) | Descrizione, obiettivo, task, tool | `setup-evaluation.json` e Markdown |
 | [awdf-prompt-evaluate](awdf-prompt-evaluate/README.md) | Descrizione, prompt e sessione corrente | `prompt-run.json` e Markdown |
 

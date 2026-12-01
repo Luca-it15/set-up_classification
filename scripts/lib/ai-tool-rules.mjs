@@ -66,7 +66,8 @@ const OPEN_STANDARD_OWNERS = Object.freeze({
   agents_instructions: 'agents_md',
   shared_mcp_configuration: 'model_context_protocol',
   claude_skill: 'agent_skills_standard',
-  copilot_skill: 'agent_skills_standard'
+  copilot_skill: 'agent_skills_standard',
+  shared_agent_skill: 'agent_skills_standard'
 });
 
 const slash = value => String(value || '').replaceAll('\\', '/').replace(/^\.\//, '');
@@ -141,6 +142,21 @@ const COPILOT_CUSTOM_INSTRUCTION_SURFACES = Object.freeze({
 });
 
 const artifactDefinitions = [
+  {
+    id: 'copilot_app_configuration',
+    matches: file => ['.github/github-app.yml', '.github/copilot-desktop.yml'].includes(projectPath(file)),
+    canonicalOwner: 'github_copilot', recognizedBy: ['github_copilot'], confidence: .99,
+    kind: 'configuration', subtype: 'copilot_app_configuration', category: 'tool_integrations',
+    enforcement: 'client-enforced-after-approval', scope: 'repository', surfaces: ['copilot-app'],
+    activationRequirements: ['Repository configuration must be accepted in the app; trust is not statically verified.']
+  },
+  {
+    id: 'shared_agent_skill',
+    matches: file => /^\.agents\/skills\/.+/.test(projectPath(file)) || (rootName(file) === '.agents' && /^skills\/.+/.test(localPath(file))),
+    canonicalOwner: null, recognizedBy: ['codex', 'github_copilot'], confidence: .82,
+    kind: 'configuration', subtype: 'agent_skill_artifact', category: 'skills',
+    enforcement: 'advisory', scope: 'artifact-dependent', surfaces: ['codex-cli', 'codex-ide', 'copilot-cli', 'copilot-app']
+  },
   {
     id: 'copilot_user_instructions',
     matches: file => isInToolHome(file, '.copilot', 'copilot-instructions.md'),
@@ -400,6 +416,7 @@ const precedenceByFormat = Object.freeze({
 });
 
 function recognitionSurfaces(definition, toolId, artifact) {
+  if (definition.id === 'shared_agent_skill' && toolId === 'github_copilot') return ['copilot-cli', 'copilot-app'];
   if (definition.id === 'agents_instructions') {
     if (toolId === 'codex') return ['codex-cli', 'codex-ide', 'codex-cloud'];
     if (toolId === 'claude_code') return ['claude-code'];
@@ -517,6 +534,8 @@ const SOURCE_BY_FORMAT = Object.freeze({
   copilot_hook: OFFICIAL_SOURCES.copilot_hooks,
   copilot_agent: OFFICIAL_SOURCES.copilot_agents,
   copilot_skill: OFFICIAL_SOURCES.copilot_skills,
+  shared_agent_skill: 'https://docs.github.com/en/copilot/concepts/customizations/agent-skills',
+  copilot_app_configuration: 'https://docs.github.com/en/copilot/reference/github-copilot-app-reference/repository-configuration',
   copilot_mcp_configuration: OFFICIAL_SOURCES.copilot_mcp
 });
 
@@ -876,11 +895,19 @@ export function setupSkillOwner(file) {
   return null;
 }
 
+export function setupSkillOwners(file) {
+  const owner = setupSkillOwner(file);
+  if (!owner) return [];
+  const shared = /^\.agents\/skills\//.test(projectPath(file)) || (rootName(file) === '.agents' && /^skills\//.test(localPath(file)));
+  return shared ? ['codex', 'github_copilot'] : [owner];
+}
+
 // Agents, workflows and alternate Markdown instruction formats remain linked-only.
 export function isSetupDescriptionSeed(file) {
   if (setupSkillOwner(file)) return true;
   if (/^(?:AGENTS|CLAUDE)\.md$/i.test(path.basename(file.localRelative))) return true;
   const definition = artifactDefinitions.find(candidate => candidate.matches(file));
+  if (definition?.id === 'copilot_user_instructions' || isInToolHome(file, '.codex', 'AGENTS.override.md')) return true;
   return definition?.kind === 'configuration' && definition.id !== 'claude_extension' && !/\.(md|mdx)$/i.test(file.localRelative) && !['skills', 'custom_agents'].includes(definition.category);
 }
 

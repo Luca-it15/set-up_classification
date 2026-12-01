@@ -306,6 +306,27 @@ assert.ok(!indexOnlyScoped.report.relationships.some(item => item.target_id === 
 const indexedScopedModel = buildGraphModel(indexOnlyScoped.report);
 assert.ok(toolScope(indexedScopedModel, indexedScopedModel.tools.find(item => item.properties.tool_id === 'codex').id).visibleIds.has(indexedScopedKb.id));
 
+const uncertainWiki = await scan('wiki-with-uncertain-consultation', [{
+  'AGENTS.md': 'Leggere `llm-wiki/AGENTS.md` e `llm-wiki/wiki/index.md`.\nConsultare `llm-wiki/wiki/index.md` prima del lavoro.',
+  'llm-wiki/AGENTS.md': '# Manutenzione\nNon alterare le fonti in `raw/`.\n',
+  'llm-wiki/wiki/index.md': '# Consultazione\n[Argomento](topic.md)\n',
+  'llm-wiki/wiki/topic.md': 'WIKI_TOPIC_REMAINS_UNREAD',
+  'llm-wiki/raw/input.md': 'WIKI_SOURCE_REMAINS_UNREAD'
+}, { 'config.toml': 'model = "test-model"\n' }], {}, ['repo', '.codex']);
+const uncertainKb = uncertainWiki.report.components.find(item => item.kind === 'knowledge_base' && item.path === 'repo/llm-wiki');
+assert.ok(uncertainKb);
+assert.equal(uncertainKb.properties.qualification, 'consultation_declared');
+assert.equal(uncertainKb.properties.mandatory, undefined);
+assert.ok(uncertainKb.properties.consultation_declarations.some(item => item.applicable_to_current_task && item.source_path === 'repo/AGENTS.md'));
+assert.ok(uncertainKb.properties.consultation_declarations.some(item => item.conditions.some(condition => condition.type === 'unresolved')));
+assert.ok(uncertainKb.properties.consultation_entry_points.some(item => item.path === 'repo/llm-wiki/wiki/index.md'));
+assert.ok(uncertainWiki.description.snapshot.static_contracts.records.some(item => item.target_id === uncertainKb.id && item.status === 'contract_uncertain'));
+const uncertainModel = buildGraphModel(uncertainWiki.report);
+const uncertainTool = uncertainModel.tools.find(item => item.properties.tool_id === 'codex');
+assert.ok(uncertainModel.groups.find(item => item.category === 'knowledge_bases')?.items.some(item => item.id === uncertainKb.id));
+assert.ok(toolScope(uncertainModel, uncertainTool.id).visibleIds.has(uncertainKb.id));
+assert.doesNotMatch(JSON.stringify(uncertainWiki.description.snapshot), /WIKI_TOPIC_REMAINS_UNREAD|WIKI_SOURCE_REMAINS_UNREAD/);
+
 for (const policy of ['relative', 'absolute', 'anonymized']) {
   const result = await scan('setup-skill-catalogs-' + policy, [{
     'config.toml': 'model="fixture"\n[[skills.config]]\npath="skills/disabled/SKILL.md"\nenabled=false\n',
@@ -334,7 +355,9 @@ for (const policy of ['relative', 'absolute', 'anonymized']) {
   const codex = model.tools.find(item => item.properties.tool_id === 'codex');
   const scope = toolScope(model, codex.id);
   for (const skill of skills) {
-    assert.equal(skill.properties.owner_tool_id, 'codex');
+    assert.ok(skill.properties.recognized_tool_ids.includes('codex'));
+    if (skill.properties.recognized_tool_ids.length > 1) assert.equal(skill.properties.owner_tool_id, undefined);
+    else assert.equal(skill.properties.owner_tool_id, 'codex');
     assert.equal(skill.properties.lifecycle.invocation_observed, false);
     assert.ok(model.groups.find(item => item.category === 'skills')?.items.some(item => item.id === skill.id));
     if (skill.name === 'disabled') {
@@ -392,3 +415,57 @@ for (const client of [
   assert.ok(!result.report.components.some(item => item.properties?.tool_id === 'codex' && client.id !== 'codex'), client.id);
 }
 console.log('Description regressions PASS: multiple roots and path policies, scoped obligations, missing/optional resources, exclusions, navigation/import cycles, named and unnamed corpora.');
+
+const semantic = await scan('semantic-noise', [{ ...config,
+  'AGENTS.md': 'Read `src/Lambda/`.\nRead `test/`.\nRead `Wiki Topic Routing.md`.\nRun `rtk git add . && rtk git commit -m "msg"`.\n',
+  'src/Lambda/main.js':'export const x=1;', 'test/test.js':'test();', 'test/note.md':'# Note',
+  'Wiki Topic Routing.md':'# Routing', '.repos/vendor/AGENTS.md':'Read `missing.md`.',
+  '.codex/.chatgpt-projects/cache/AGENTS.md':'Read `missing.md`.',
+  '.agents/skills/example/SKILL.md':'---\nname: same\ndescription: Example references.\n---\nVisual references and examples.',
+  '.agents/skills/example/references/doc.md':'# Doc',
+  '.codex/skills/example/SKILL.md':'---\nname: same\ndescription: Example\n---\n# Same'
+}]);
+assert.ok(!semantic.report.components.some(c=>c.subtype==='documentation_collection'));
+assert.ok(!semantic.description.snapshot.files.some(f=>/\.repos|chatgpt-projects/.test(f.path)));
+assert.ok(!semantic.description.snapshot.instruction_references.issues.length);
+const agentsComponent=semantic.report.components.find(c=>c.path==='AGENTS.md');
+assert.equal(agentsComponent.activation.mode,'always');
+assert.equal(agentsComponent.activation.triggers[0].type,'directory_scope');
+const copies=semantic.report.components.filter(c=>c.kind==='skill' && c.name==='same');
+assert.equal(copies.length,2);
+assert.ok(copies.every(c=>c.properties.copy_component_ids.length===1));
+const container = await scan('repository-container', [{
+ ...config,
+ 'one/.git':'gitdir: elsewhere', 'one/AGENTS.md':'Read `handbook/`.',
+ 'one/handbook/index.md':'# One handbook', 'one/handbook/topic.md':'# Topic',
+ 'two/.git':'gitdir: elsewhere', 'two/AGENTS.md':'Read `handbook/`.',
+ 'two/handbook/index.md':'# Two handbook', 'two/handbook/topic.md':'# Topic',
+ 'one/nested/AGENTS.md':'Read `missing.md`.'
+}]);
+const repositoryContracts=container.description.snapshot.static_contracts.records.filter(c=>c.status==='contract_present');
+assert.deepEqual(repositoryContracts.map(c=>c.scope).sort(),['one','two']);
+assert.ok(container.report.components.filter(c=>c.kind==='knowledge_base').every(c=>c.properties.qualification==='instruction_bound'));
+const concrete = await scan('repository-specific-task', [{ ...config,
+ 'one/.git':'gitdir: elsewhere', 'one/AGENTS.md':'Read `handbook/`.',
+ 'one/handbook/a.md':'# A', 'one/handbook/b.md':'# B',
+ 'two/.git':'gitdir: elsewhere', 'two/AGENTS.md':'Read `handbook/`.',
+ 'two/handbook/a.md':'# A', 'two/handbook/b.md':'# B'
+}], {task_path:'one/file.js'});
+assert.deepEqual(concrete.description.snapshot.static_contracts.records.filter(c=>c.status==='contract_present').map(c=>c.scope),['one']);
+
+const selectors=await scan('selector-activation', [{...config,
+ '.claude/rules/typescript.md':'---\npaths:\n  - "src/**/*.ts"\n---\nRead the applicable source.',
+ 'CLAUDE.md':'Read `.claude/rules/typescript.md`.'
+}],{task_path:'src/main.ts',tools:[{id:'claude_code',role:'primary',mode:'claude-code',version:null}]});
+const pathRule=selectors.report.components.find(c=>c.path==='.claude/rules/typescript.md' && c.properties.setup_category==='behavior_contract');
+// Alternate instruction files remain linked-only for collection, even when recognized.
+assert.ok(pathRule);
+{ assert.equal(pathRule.activation.triggers[0].type,'path_glob'); assert.equal(pathRule.activation.mode,'conditional'); }
+
+const budgets=await scan('repository-budgets', [{...config,
+ 'one/.git':'gitdir: elsewhere', 'one/AGENTS.md':'# '+ 'a'.repeat(20000)+'\nRead `handbook/`.',
+ 'one/handbook/a.md':'# A', 'one/handbook/b.md':'# B',
+ 'two/.git':'gitdir: elsewhere', 'two/AGENTS.md':'# '+ 'b'.repeat(20000)+'\nRead `handbook/`.',
+ 'two/handbook/a.md':'# A', 'two/handbook/b.md':'# B'
+}]);
+assert.deepEqual(budgets.description.snapshot.static_contracts.records.filter(c=>c.status==='contract_present').map(c=>c.scope).sort(),['one','two'], 'Sibling repositories must not share a Codex context budget');

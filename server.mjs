@@ -5,6 +5,8 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import Ajv2020 from 'ajv/dist/2020.js';
+import { appBrowserUrl, openAppBrowser } from './scripts/lib/open-browser.mjs';
+import { createDescriptionJob } from './scripts/lib/description-job.mjs';
 import { DEFAULT_SETTINGS } from './src/defaultSettings.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -98,13 +100,24 @@ async function selectFolder() {
   return stdout.trim();
 }
 
-async function api(request, response, settingsPath, reportPath) {
+async function api(request, response, settingsPath, reportPath, descriptionJob) {
   const url = new URL(request.url, 'http://localhost');
   if (url.pathname === '/api/settings' && request.method === 'GET') {
     const value = fs.existsSync(settingsPath) ? JSON.parse(fs.readFileSync(settingsPath, 'utf8')) : DEFAULT_SETTINGS;
     return sendJson(response, 200, value);
   }
+  if (url.pathname === '/api/describe' && request.method === 'GET') return sendJson(response, 200, descriptionJob.status());
+  if (url.pathname === '/api/describe' && request.method === 'POST') {
+    const origin = request.headers.origin;
+    if (origin && origin !== `http://${request.headers.host}`) return sendJson(response, 403, { error: 'Origine non consentita.' });
+    if (!request.headers['content-type']?.startsWith('application/json')) return sendJson(response, 415, { error: 'È richiesto Content-Type application/json.' });
+    // Request bodies cannot supply paths or override authorization.
+    const body = await readBody(request);
+    if (body.trim() && body.trim() !== '{}') return sendJson(response, 400, { error: 'La scansione usa soltanto le impostazioni salvate.' });
+    return sendJson(response, 202, descriptionJob.start());
+  }
   if (url.pathname === '/api/settings' && request.method === 'PUT') {
+    if (descriptionJob.status().status === 'running') return sendJson(response, 409, { error: 'Attendi il completamento della scansione prima di salvare le impostazioni.' });
     const value = JSON.parse(await readBody(request));
     if (!validateSettings(value)) return sendJson(response, 400, { error: 'Settings non validi.', details: validateSettings.errors });
     const relativeFolders = value.workspace.folders.filter(folder => !path.isAbsolute(folder));
@@ -142,11 +155,12 @@ export async function createAppServer({ runtimeRoot = root, dev = false } = {}) 
       throw Error('Build assente o non valida: esegui npm start oppure npm run build.');
     }
   }
+  const descriptionJob = createDescriptionJob({ runtimeRoot, validateSettings });
   const server = http.createServer(async (request, response) => {
     try {
       const pathname = new URL(request.url, 'http://localhost').pathname;
       if (pathname === '/api' || pathname.startsWith('/api/')) {
-        const handled = await api(request, response, settingsPath, reportPath);
+        const handled = await api(request, response, settingsPath, reportPath, descriptionJob);
         if (handled !== false) return;
         return sendJson(response, 404, { error: 'Endpoint non trovato.' });
       }
@@ -160,6 +174,7 @@ export async function createAppServer({ runtimeRoot = root, dev = false } = {}) 
     }
   });
   return { server, close: async () => {
+    await descriptionJob.close();
     await vite?.close();
     if (server.listening) await new Promise((resolve, reject) => {
       server.close(error => error ? reject(error) : resolve());
@@ -182,6 +197,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     app.server.listen(port, host, () => {
       console.log(`AI Setup Classifier avviato: http://${host}:${app.server.address().port}/ (${dev ? 'sviluppo' : 'dist'})`);
       console.log(`Settings locali: ${path.join(root, 'ai-setup-settings.json')}`);
+      if (process.argv.includes('--open')) openAppBrowser(appBrowserUrl(app.server.address()));
     });
     for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, async () => {
       await app.close();

@@ -3,7 +3,8 @@ import path from 'node:path';
 import http from 'node:http';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { spawn } from 'node:child_process';
+import { appBrowserUrl, openAppBrowser } from './lib/open-browser.mjs';
+import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createAppServer } from '../server.mjs';
@@ -133,7 +134,8 @@ test('Server CLI uses environment address and explicit development mode', { time
   await buildFixture(directory);
   await fs.mkdir(path.join(directory, 'src'));
   await fs.mkdir(path.join(directory, 'schemas'));
-  for (const file of ['server.mjs', 'src/defaultSettings.js', 'schemas/setup-settings.schema.json']) {
+  for (const file of ['server.mjs', 'scripts/lib/description-job.mjs', 'scripts/lib/open-browser.mjs', 'src/defaultSettings.js', 'schemas/setup-settings.schema.json']) {
+    await fs.mkdir(path.dirname(path.join(directory, file)), { recursive: true });
     await fs.copyFile(path.join(root, file), path.join(directory, file));
   }
   await fs.symlink(path.join(root, 'node_modules'), path.join(directory, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
@@ -236,4 +238,75 @@ test('npm start rebuilds existing dist and stops before startup on build failure
   const failure = await runNpm(directory, ['start']);
   assert.notEqual(failure.code, 0, failure.output);
   await assert.rejects(fs.access(path.join(directory, 'started.txt')));
+});
+
+async function waitForScan(base) {
+  const until = Date.now() + 15000;
+  while (Date.now() < until) {
+    const state = await (await fetch(base + '/api/describe')).json();
+    if (state.status !== 'running') return state;
+    await new Promise(resolve => setTimeout(resolve, 25));
+  }
+  throw Error('Scan did not finish');
+}
+
+test('Local description API runs the real scanner without a model and preserves the last valid report on failure', async t => {
+  const directory = await fixture(t);
+  await buildFixture(directory);
+  const workspace = path.join(directory, 'workspace with spaces');
+  await fs.mkdir(path.join(workspace, '.codex'), {recursive:true});
+  await fs.writeFile(path.join(workspace, '.codex/config.toml'), 'model="fixture-only"');
+  await fs.writeFile(path.join(workspace, 'AGENTS.md'), 'Run `npm test`.');
+  const base = await listen(t, directory);
+  const post = (body='{}', extra={}) => fetch(base + '/api/describe', {method:'POST', headers:{'Content-Type':'application/json', ...extra}, body});
+  assert.equal((await post()).status,400,'Uninitialized settings do not authorize a scan');
+  assert.equal((await post('{}',{Origin:'https://untrusted.example'})).status,403);
+  assert.equal((await post('{}',{'Content-Type':'text/plain'})).status,415);
+  assert.equal((await post('{"folders":["/"]}')).status,400,'Request cannot expand scope');
+  const settings=structuredClone(DEFAULT_SETTINGS);
+  settings.initialized=true; settings.workspace.folders=[workspace];
+  const save=()=>fetch(base+'/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(settings)});
+  assert.equal((await save()).status,200);
+  const started=await post(); assert.equal(started.status,202);
+  const job=await started.json(); assert.equal(job.status,'running');
+  assert.equal((await post()).status,409,'Concurrent launches are rejected');
+  assert.equal((await save()).status,409,'Settings cannot change under an active scanner');
+  const success=await waitForScan(base); assert.equal(success.status,'succeeded',success.error);
+  assert.equal(success.summary.format_version,'2.0.0');
+  const report=await (await fetch(base+'/api/report')).json();
+  assert.equal(report.metadata.report_id,success.summary.report_id);
+  assert.deepEqual(report.scope.authorized_folders,['.']);
+  assert.ok(report.components.some(item=>item.path==='AGENTS.md'));
+  settings.workspace.folders=[path.join(directory,'missing-folder')];
+  assert.equal((await save()).status,200);
+  assert.equal((await post()).status,202);
+  const failed=await waitForScan(base); assert.equal(failed.status,'failed'); assert.ok(failed.error);
+  assert.equal((await (await fetch(base+'/api/report')).json()).metadata.report_id,report.metadata.report_id);
+});
+
+test('Browser opener uses the bound address and passes Windows URL as data',()=>{
+  assert.equal(appBrowserUrl({address:'0.0.0.0',port:3000}),'http://127.0.0.1:3000/');
+  assert.equal(appBrowserUrl({address:'::',port:4321}),'http://127.0.0.1:4321/');
+  assert.equal(appBrowserUrl({address:'::1',port:4321}),'http://[::1]:4321/');
+  const calls=[];
+  openAppBrowser('http://127.0.0.1:4321/',{platform:'win32',run:(...args)=>calls.push(args)});
+  assert.equal(calls[0][0],'powershell.exe');
+  assert.ok(calls[0][1].includes('Hidden'));
+  assert.equal(calls[0][2].windowsHide,true);
+  assert.equal(calls[0][2].env.AWDF_BROWSER_URL,'http://127.0.0.1:4321/');
+  const errors=[];
+  openAppBrowser('http://127.0.0.1:4321/',{platform:'linux',run:(_command,_args,_options,callback)=>callback(Error('fixture')),onError:value=>errors.push(value)});
+  assert.match(errors[0],/http:\/\/127.0.0.1:4321/);
+});
+
+test('Windows one-click launcher resolves paths with spaces, installs only missing dependencies and requests browser opening',{skip:process.platform!=='win32'},async t=>{
+  const directory=await fixture(t), workspace=path.join(directory,'project with spaces'), shims=path.join(directory,'shims');
+  await fs.mkdir(workspace);await fs.mkdir(shims);
+  await fs.copyFile(path.join(root,'Avvia.bat'),path.join(workspace,'Avvia.bat'));
+  await fs.writeFile(path.join(shims,'npm.cmd'),'@echo off\r\necho %*>>calls.txt\r\nif "%1"=="ci" mkdir node_modules\r\nif "%1"=="ci" type nul >node_modules\\.package-lock.json\r\nexit /b 0\r\n');
+  const invoke=()=>spawnSync('cmd.exe',['/d','/c',path.join(workspace,'Avvia.bat')],{cwd:directory,env:{...process.env,Path:shims+path.delimiter+process.env.Path},encoding:'utf8',timeout:15000,windowsHide:true});
+  const first=invoke();assert.equal(first.status,0,first.stdout+first.stderr);
+  assert.deepEqual((await fs.readFile(path.join(workspace,'calls.txt'),'utf8')).trim().split(/\r?\n/),['ci','start -- --open']);
+  const second=invoke();assert.equal(second.status,0,second.stdout+second.stderr);
+  assert.deepEqual((await fs.readFile(path.join(workspace,'calls.txt'),'utf8')).trim().split(/\r?\n/),['ci','start -- --open','start -- --open']);
 });

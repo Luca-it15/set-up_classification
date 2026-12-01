@@ -329,3 +329,14 @@ console.log('AI tool profile and instruction-resolution tests passed.');
   const excluded=describeWorkspace([setup.workspace,setup.output,setup.settingsFile]);
   assert.deepEqual(excluded.components.filter(component=>component.subtype==='reference_ai_coding_tool').map(component=>component.properties.tool_id),['codex']);
 }
+
+const appFiles=['.github/github-app.yml','.agents/skills/shared/SKILL.md'].map(relative=>({relative,localRelative:relative,workspaceRoot,absolute:path.join(workspaceRoot,relative)}));
+const appAnalysis=analyzeAiToolSetup(appFiles,{readText:file=>file.relative.endsWith('.yml')?'instructions: |\n  Use bun.':'---\nname: shared\ndescription: Shared workflow\n---'});
+const appArtifact=appAnalysis.artifacts.find(a=>a.format==='copilot_app_configuration');
+assert.ok(appArtifact.recognizedBy.some(b=>b.surface==='copilot_app'));
+assert.ok(!appArtifact.recognizedBy.some(b=>b.surface==='copilot_cli'));
+assert.ok(appArtifact.activationRequirements.length);
+const sharedSkill=appAnalysis.artifacts.find(a=>a.format==='shared_agent_skill');
+assert.deepEqual(sharedSkill.recognizedToolIds,['codex','github_copilot']);
+assert.equal(sharedSkill.canonicalOwner,'agent_skills_standard');
+assert.ok(sharedSkill.recognizedBy.filter(b=>b.tool==='github_copilot').every(b=>b.surface.startsWith('copilot')));

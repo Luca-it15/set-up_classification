@@ -24,7 +24,7 @@
     "test:scanner": "node scripts/test-configuration-links.mjs && node scripts/test-scan-safety.mjs",
     "test:references": "node scripts/test-instruction-links.mjs",
     "test:builder-export": "node scripts/test-builder-export.mjs",
-    "test:ui": "node scripts/test-ui-v2.mjs",
+    "test:ui": "node scripts/test-ui-v2.mjs && node scripts/test-ui-local-scan.mjs",
     "test:server": "node --test scripts/test-server.mjs",
     "test": "npm run test:install && npm run test:core && npm run test:description && npm run test:rules && npm run test:scanner && npm run test:references && npm run test:builder-export && npm run test:server && npm run build",
     "catalog:adopt": "node scripts/update-catalog.mjs adopt",

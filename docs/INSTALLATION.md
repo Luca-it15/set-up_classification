@@ -2,7 +2,17 @@
 
 Eseguire i comandi npm dalla cartella del classificatore. Racchiudere tra virgolette i percorsi con spazi. Serve Node.js 22.20+ della serie 22 oppure Node.js 24+, con npm e rete per scaricare le dipendenze. Le versioni del runtime sono fissate nel lockfile.
 
-## Installare il client AI scelto
+## Installare solo la descrizione
+
+```powershell
+npm run setup -- codex --scope=user --skill=awdf-describe
+```
+
+Apri il progetto nel client e chiedi a `$awdf-describe` di descrivere il setup. La skill ti chiede quali cartelle analizzare e include la configurazione personale del client di avvio, se presente. Nella prima cartella scelta troverai `ai-setup.awdf` con i dati validati e `ai-setup.html` con mappa, istruzioni e prove. Apri l’HTML direttamente nel browser, anche offline.
+
+Da terminale usa `node scripts/describe-skill.mjs "<workspace>"`. Puoi aggiungere cartelle con `--folder "<cartella>"` e la configurazione personale con `--host codex`, `--host claude_code` o `--host github_copilot`. Per selezionare un file di impostazioni già inizializzato usa `--settings "<file>"`.
+
+## Installare il client AI scelto (opzionale)
 
 Questa fase è separata dal runtime AWDF. Eseguire solo il comando del client necessario, poi completare il login interattivo.
 
@@ -63,23 +73,15 @@ npm run doctor -- all
 
 Doctor controlla Node, dipendenze e `--version` dei client selezionati. Restituisce codice 1 se manca un requisito; `all` richiede tutti i client. Non legge credenziali e non certifica login, trust o eventi nativi.
 
-## Autorizzare e descrivere il workspace
-
-```powershell
-npm run workspace:init -- codex "D:/progetti/mio-progetto"
-npm run validate:settings
-npm run describe:setup
-npm run validate:awdf
-```
-
-Sostituire `codex` con il client scelto. `workspace:init` crea `ai-setup-settings.json` nel classificatore, autorizza solo la cartella indicata e lascia la cronologia chat disattivata. Non sovrascrive file esistenti: modificarli dalle impostazioni oppure scegliere un nuovo file.
-
-Per impostazioni e output esterni:
+## Configurare una scansione con impostazioni personalizzate
 
 ```powershell
 npm run workspace:init -- codex "D:/progetti/mio-progetto" "D:/progetti/mio-progetto/ai-setup-settings.json"
-npm run describe -- "D:/progetti/mio-progetto" "D:/progetti/mio-progetto/ai-setup.json" "D:/progetti/mio-progetto/ai-setup-settings.json"
+node scripts/describe-skill.mjs "D:/progetti/mio-progetto" --settings "D:/progetti/mio-progetto/ai-setup-settings.json"
+node scripts/validate-awdf.mjs "D:/progetti/mio-progetto/ai-setup.awdf"
 ```
+
+Sostituisci `codex` con il client da descrivere. `workspace:init` crea il file di impostazioni se il percorso è libero e autorizza solo la cartella indicata. Puoi riusare un file già inizializzato indicandolo con `--settings`.
 
 L’argomento workspace dello scanner non sostituisce l’autorizzazione: le cartelle effettive vengono dalle impostazioni. Per cambiare scope del task aggiornare `workspace.task_path` e rigenerare il setup.
 
@@ -122,7 +124,7 @@ npm run prompt:finalize -- "D:/progetti/mio-progetto/.awdf-runs" "<run-id>"
 
 Review è opzionale: richiede citazioni e riferimenti a eventi nativi. Stop/agentStop finalizza dopo la risposta; senza evento terminale il report resta parziale. Output: `<workspace>/.awdf-runs/<run-id>/prompt-run.json` e `prompt-run.md`. Non ricostruire eventi mancanti e non lanciare una sessione sostitutiva.
 
-## Aprire la mappa e verificare il progetto
+## App di riferimento e verifiche del progetto
 
 ```powershell
 npm start
@@ -139,8 +141,8 @@ npm run build
 | `npm run build` | Genera soltanto la build in `dist`. |
 | `npm run preview` | Serve la build esistente e le API locali, senza compilare. |
 
-Se la build manca, `npm run preview` termina indicando di usare `npm start` oppure `npm run build`. L’indirizzo predefinito è http://127.0.0.1:3000; le variabili d’ambiente `AWDF_HOST` e `AWDF_PORT` permettono di cambiarlo. Nessun comando apre automaticamente il browser.
+Se la build manca, `npm run preview` termina indicando di usare `npm start` oppure `npm run build`. L’indirizzo predefinito è http://127.0.0.1:3000; le variabili d’ambiente `AWDF_HOST` e `AWDF_PORT` permettono di cambiarlo. L’apertura automatica del browser è attiva con `Avvia.bat` o con `npm start -- --open`.
 
-L’app legge il setup nel runtime oppure importa JSON esterni. Importare valutazioni e run dopo la descrizione associata. L’app non avvia scansioni o sessioni AI.
+L’app di riferimento legge il setup nel runtime oppure importa JSON esterni. Importare valutazioni e run dopo la descrizione associata. L’app avvia scansioni locali su richiesta esplicita e usa le cartelle salvate nel runtime.
 
 La [verifica reale dei client](CLIENT-VERIFICATION.md) rimane distinta dai test con fixture. Per il test browser opzionale serve Playwright e un browser installato; `AWDF_NODE_MODULES` può indicare un runtime Playwright già disponibile.

@@ -17,5 +17,5 @@ export function bootstrap(args,installDependencies=()=>{
 }
 if(process.argv[1]===fileURLToPath(import.meta.url))try{
   for(const result of bootstrap(process.argv.slice(2)))console.log(`${result.client}: ${result.target}`);
-  console.log(process.argv.includes('--dry-run')?'Anteprima completata; nessuna dipendenza o skill installata.':'Preparazione completata. Esegui doctor, configura il workspace e prepara separatamente il recorder.');
+  console.log(process.argv.includes('--dry-run')?'Anteprima completata; nessuna dipendenza o skill installata.':'Preparazione completata. Apri il workspace nel client per invocare la skill installata.');
 }catch(error){console.error(error.message);process.exitCode=1;}

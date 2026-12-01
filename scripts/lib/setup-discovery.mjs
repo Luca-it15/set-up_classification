@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { isSetupDescriptionSeed } from './ai-tool-rules.mjs';
-import { setupResourceReferences } from './instruction-links.mjs';
+import { setupResourceReferences, filesystemPath } from './instruction-links.mjs';
 import { configurationEntries } from './configuration-links.mjs';
 
 // File enumeration is metadata only. Content is read only after a setup source
@@ -12,7 +12,7 @@ export function discoverSetup({ files, directories, readText, roots, isWithin })
   const seeds = files.filter(isSetupDescriptionSeed);
   const seedPaths = new Set(seeds.map(file => file.relative));
   const completed = new Set();
-  const candidates = [...files, ...directories].map(item => item.relative);
+  const candidates = new Set([...files, ...directories].map(item => item.relative));
 
   function visit(file, chain = [], configuration = false) {
     if (chain.includes(file.relative)) {
@@ -23,7 +23,7 @@ export function discoverSetup({ files, directories, readText, roots, isWithin })
     if (completed.has(file.relative)) return;
     const content = readText(file);
     const refs = /\.(md|mdx|txt|rst|adoc)$/i.test(file.relative)
-      ? setupResourceReferences(content, candidates.map(value => path.posix.relative(path.posix.dirname(file.relative), value)), { claudeImports: /CLAUDE\.md$/i.test(file.relative) || chain.some(value => /CLAUDE\.md$/i.test(value)) })
+      ? setupResourceReferences(content, candidates, { sourceDirectory: path.posix.dirname(file.relative), claudeImports: /CLAUDE\.md$/i.test(file.relative) || chain.some(value => /CLAUDE\.md$/i.test(value)) })
       : [];
     if (configuration) {
       // Explicit resource path fields, never arbitrary values, dependencies or commands.
@@ -41,7 +41,7 @@ export function discoverSetup({ files, directories, readText, roots, isWithin })
     }
     for (const ref of refs) {
       const value = ref.value.split('#')[0].replaceAll('\\', '/');
-      if (!value || /^[a-z]+:\/\//i.test(value)) continue;
+      if (!value || /^[a-z]+:\/\//i.test(value) || (!ref.configured && !filesystemPath(value))) continue;
       const absolute = path.resolve(path.dirname(file.absolute), value);
       const targetFile = byAbsolute.get(absolute), directory = directoriesByAbsolute.get(absolute);
       // Inline code frequently contains shell commands, identifiers or examples.

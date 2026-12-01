@@ -67,3 +67,80 @@ test('Doctor distinguishes missing clients from readiness without claiming nativ
   const bad=diagnose('all',()=>({status:1,stdout:''}));assert.equal(bad.ok,false);assert.equal(bad.checks.filter(item=>!item.ok).length,3);
   assert.ok(bad.limitations[0].includes('non verifica login'));
 });
+
+test('Installed description scans the selected folders and the launching client home',()=>{
+  const workspace=temporary();
+  const second=temporary();
+  const personalRoot=temporary();
+  const [result]=installSkills({tool:'codex',scope:'project',workspace,skills:['awdf-describe']});
+  const text=fs.readFileSync(path.join(result.target,'SKILL.md'),'utf8');
+  const command=text.match(/node "([^"]+\/describe-skill\.mjs)"/)?.[1];
+  assert.ok(command);
+  assert.match(text,/--host codex/);
+  assert.ok(fs.existsSync(path.join(result.target,'references/description-policy.md')));
+  fs.mkdirSync(path.join(workspace,'.codex'));
+  fs.writeFileSync(path.join(workspace,'.codex','config.toml'),'model = "fixture"\n');
+  fs.writeFileSync(path.join(workspace,'AGENTS.md'),'# Instructions\n\nKeep this literal: </script><script>window.injected=true</script>\n');
+  fs.writeFileSync(path.join(second,'AGENTS.md'),'Use the second project conventions.\n');
+  const codexHome=path.join(personalRoot,'.codex');
+  fs.mkdirSync(codexHome);
+  fs.writeFileSync(path.join(codexHome,'AGENTS.override.md'),'Use personal Codex conventions.\n');
+  fs.writeFileSync(path.join(codexHome,'config.toml'),'model = "personal-codex"\nsecret_file = "auth.json"\n');
+  fs.writeFileSync(path.join(codexHome,'auth.json'),'{"value":"personal credential fixture"}\n');
+  fs.mkdirSync(path.join(personalRoot,'.claude'));
+  fs.writeFileSync(path.join(personalRoot,'.claude','CLAUDE.md'),'Unselected Claude personal instructions.\n');
+
+  const scan=runDescription(command,workspace,personalRoot, ['--host','codex','--folder',second,'--folder',workspace]);
+  assert.equal(scan.status,0,scan.stderr);
+  const summary=JSON.parse(scan.stdout);
+  assert.deepEqual(summary.primary_tool_keys,['codex']);
+  assert.deepEqual(summary.authorized_folders,[path.basename(workspace),path.basename(second),'.codex']);
+  assert.equal(summary.source_coverage.captured,3);
+  assert.equal(fs.existsSync(path.join(workspace,'ai-setup-settings.json')),false);
+  assert.equal(summary.artifacts.awdf,path.join(workspace,'ai-setup.awdf'));
+  assert.equal(summary.artifacts.html,path.join(workspace,'ai-setup.html'));
+  const data=JSON.parse(fs.readFileSync(summary.artifacts.awdf,'utf8'));
+  const description=data.extensions['org.awdf.description'];
+  assert.ok(description.snapshot.files.some(file=>file.path==='.codex/config.toml'));
+  assert.ok(description.instruction_sources.some(source=>source.path==='.codex/AGENTS.override.md' && source.applicable_tool_ids.includes('codex')));
+  assert.match(JSON.stringify(description.snapshot),/personal-codex/);
+  assert.doesNotMatch(JSON.stringify(description.snapshot),/personal credential fixture|Unselected Claude personal instructions/);
+  const html=fs.readFileSync(summary.artifacts.html,'utf8');
+  const embedded=html.match(/<script id="awdf-data" type="application\/json">(.*?)<\/script>/s)?.[1];
+  assert.deepEqual(JSON.parse(embedded).report,data);
+  assert.ok(embedded.includes('\\u003c/script>'));
+  assert.equal((html.match(/^  <script[\s>]/gmi)||[]).length,2);
+  assert.doesNotMatch(html,/^  (?:<script[^>]+src=|<link[^>]+stylesheet)/mi);
+});
+
+for (const [client, directory, config, instructions, mode] of [
+  ['claude_code', '.claude', 'settings.json', 'CLAUDE.md', undefined],
+  ['github_copilot', '.copilot', 'settings.json', 'copilot-instructions.md', 'copilot-cli']
+]) {
+  test(`Installed description includes ${client} personal settings and instructions`,()=>{
+    const workspace=temporary(), personalRoot=temporary();
+    const [result]=installSkills({tool:client,scope:'project',workspace,skills:['awdf-describe']});
+    const skill=fs.readFileSync(path.join(result.target,'SKILL.md'),'utf8');
+    const [,command,host]=skill.match(/node "([^"]+\/describe-skill\.mjs)" "<FIRST_FOLDER>" --host (\w+)/);
+    assert.equal(host,client);
+    const personalFolder=path.join(personalRoot,directory);
+    fs.mkdirSync(personalFolder);
+    fs.writeFileSync(path.join(personalFolder,config),'{}\n');
+    fs.writeFileSync(path.join(personalFolder,instructions),'Follow the personal instructions.\n');
+    const scan=runDescription(command,workspace,personalRoot,['--host',host]);
+    assert.equal(scan.status,0,scan.stderr);
+    const summary=JSON.parse(scan.stdout);
+    assert.deepEqual(summary.authorized_folders,[path.basename(workspace),directory]);
+    const report=JSON.parse(fs.readFileSync(summary.artifacts.awdf,'utf8'));
+    const description=report.extensions['org.awdf.description'];
+    assert.ok(description.snapshot.files.some(file=>file.path===directory+'/'+config));
+    assert.ok(description.instruction_sources.some(source=>source.path===directory+'/'+instructions && source.applicable_tool_ids.includes(client)));
+    if (mode) assert.equal(description.snapshot.tool_context.tool_modes[client],mode);
+  });
+}
+
+function runDescription(command,workspace,personalRoot,args) {
+  const mockHome=`import os from 'node:os'; os.homedir = () => ${JSON.stringify(personalRoot)};`;
+  const preloader='data:text/javascript,'+encodeURIComponent(mockHome);
+  return spawnSync(process.execPath,['--import',preloader,command,workspace,...args],{encoding:'utf8',cwd:workspace});
+}

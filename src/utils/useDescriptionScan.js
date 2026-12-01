@@ -1,0 +1,66 @@
+import { useEffect, useRef, useState } from 'react';
+import { fetchJson } from './http.js';
+
+export function useDescriptionScan(onReport) {
+  const [job, setJob] = useState({ status: 'idle' });
+  const [checking, setChecking] = useState(true), [requesting, setRequesting] = useState(false);
+  const [error, setError] = useState(''), [attempt, setAttempt] = useState(0);
+  const locked = useRef(false), accept = useRef(onReport);
+  accept.current = onReport;
+  useEffect(() => {
+    let active = true;
+    setChecking(true);
+    fetchJson('/api/describe', { cache: 'no-store' }).then(async value => {
+      if (!active) return;
+      if (value.status === 'succeeded') {
+        const report = await fetchJson('/api/report', { cache: 'no-store' });
+        if (!active) return;
+        if (report?.metadata?.report_id !== value.summary.report_id) {
+          // A later CLI export supersedes the cached job; startup loads that report.
+          locked.current = false; setJob({ status: 'idle' }); setError(''); return;
+        }
+        await accept.current(report);
+        if (!active) return;
+      }
+      locked.current = value.status === 'running';
+      setJob(value); setError('');
+    }).catch(() => { if (active) setError('Impossibile verificare lo stato della scansione. Riprova.'); })
+      .finally(() => { if (active) setChecking(false); });
+    return () => { active = false; };
+  }, [attempt]);
+  useEffect(() => {
+    if (job.status !== 'running' || checking) return;
+    let active = true, timer;
+    const poll = async () => {
+      try {
+        const value = await fetchJson('/api/describe', { cache: 'no-store' });
+        if (!active) return;
+        if (value.id !== job.id) throw Error('Lo stato della scansione è cambiato. Riprova.');
+        if (value.status === 'running') { timer = setTimeout(poll, 1000); return; }
+        if (value.status === 'succeeded') {
+          const report = await fetchJson('/api/report', { cache: 'no-store' });
+          if (!active) return;
+          if (report?.metadata?.report_id !== value.summary.report_id) throw Error('Il report locale è cambiato. Riprova.');
+          await accept.current(report);
+          if (!active) return;
+        }
+        locked.current = false;
+        setJob(value); setError('');
+      } catch (reason) {
+        if (active) setError(reason.message);
+      }
+    };
+    timer = setTimeout(poll, 500);
+    return () => { active = false; clearTimeout(timer); };
+  }, [job.id, job.status, checking, attempt]);
+  const start = async () => {
+    if (locked.current || checking) return;
+    locked.current = true; setRequesting(true); setError('');
+    try {
+      setJob(await fetchJson('/api/describe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }));
+    } catch (reason) {
+      locked.current = false; setError(reason.message);
+    } finally { setRequesting(false); }
+  };
+  return { job, checking, error, start, retry: () => setAttempt(value => value + 1), busy: requesting || job.status === 'running' };
+}

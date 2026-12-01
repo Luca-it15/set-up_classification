@@ -1,55 +1,29 @@
 # AI Setup Classifier · AWDF 2.0
 
-Il classificatore descrive workspace AI autorizzati e distingue descrizione, checklist software, valutazione contestuale e comportamento osservato.
+La skill `awdf-describe` descrive il setup AI di un workspace e genera due file nella cartella del progetto.
 
 ```text
-awdf-describe → ai-setup.json → mappa React Flow
-                      ↓
-awdf-assess → setup-evaluation.json + Markdown
-                      ↓
-awdf-prompt-evaluate → prompt-run.json + Markdown + timeline
+awdf-describe
+├── ai-setup.awdf   → descrizione AWDF 2.0 validata
+└── ai-setup.html   → mappa interattiva, istruzioni e prove
 ```
 
-## Avvio
+## Installare e usare la skill
 
-Richiede Node.js 22.20+ (serie 22) oppure Node.js 24+ e npm. Dal checkout, prepara dipendenze e skill del client scelto:
+Dal checkout AWDF, con Node.js 22.20+ della serie 22 oppure Node.js 24+ e npm:
 
 ```powershell
-npm run setup:codex
-npm run doctor -- codex
-npm start
+npm run setup -- codex --scope=user --skill=awdf-describe
 ```
 
-Per Claude Code usa `npm run setup:claude_code`; per Copilot CLI `npm run setup:github_copilot`. Questi comandi eseguono `npm ci` e installano le tre skill a livello progetto. Non installano il client AI e non avviano sessioni. Aprire http://127.0.0.1:3000: senza descrizione l’app mostra uno stato vuoto. Gli esempi richiedono un’azione esplicita.
-
-`npm start` compila sempre il frontend in `dist` e poi avvia un unico server per l’interfaccia compilata e le API locali. È il comando completo per usare l’app: non occorre avviare il backend separatamente. Se la build fallisce, il server non viene avviato, anche se esiste una build precedente.
-
-| Comando | Comportamento |
-|---|---|
-| `npm start` | Compila e avvia app e backend insieme. |
-| `npm run dev` | Avvia app e backend con Vite e aggiornamento automatico dei sorgenti. |
-| `npm run build` | Genera soltanto `dist`. |
-| `npm run preview` | Avvia app e backend dalla build esistente, senza ricompilare. |
-
-L’indirizzo predefinito è `http://127.0.0.1:3000`; `AWDF_HOST` e `AWDF_PORT` consentono di cambiarlo. `preview` richiede una build già generata. Nessun comando apre automaticamente il browser.
-
-La [guida di installazione ed esecuzione](docs/INSTALLATION.md) include installazione dei client, scope personale, workspace esterni, hook e comandi completi del flusso.
-
-Nelle impostazioni autorizzare cartelle assolute, selezionare tool principale, scope del task e policy dei percorsi. Salvare `ai-setup-settings.json`, quindi eseguire `npm run describe:setup`. In alternativa, per la prima configurazione da terminale:
-
-```powershell
-npm run workspace:init -- codex "D:/progetti/mio-progetto"
-npm run describe:setup
-```
-
-`workspace:init` autorizza esclusivamente la cartella indicata e non sovrascrive impostazioni esistenti. Per percorsi espliciti:
+Apri il progetto in Codex e chiedi a `$awdf-describe` di descrivere il setup. La skill ti chiede quali cartelle analizzare e aggiunge `~/.codex`. In Claude Code aggiunge `~/.claude`, in GitHub Copilot CLI `~/.copilot`. I due file vengono salvati nella prima cartella scelta. Apri `ai-setup.html` direttamente nel browser, anche offline.
 
 ```sh
-node scripts/describe-setup.mjs /workspace ai-setup.json ai-setup-settings.json
-node scripts/validate-awdf.mjs ai-setup.json
+node scripts/describe-skill.mjs "/workspace"
+node scripts/validate-awdf.mjs "/workspace/ai-setup.awdf"
 ```
 
-Il collector legge solo le cartelle autorizzate; non esegue il codice trovato. Gli snapshot contengono estratti redatti, citazioni e hash, non garantiscono una cattura atomica dell'intero filesystem. Cronologia chat esclusa salvo opt-in. La redazione è best effort: revisionare gli export prima di condividerli.
+La scansione parte dalla cartella indicata. Per usare impostazioni esistenti con uno scope autorizzato aggiungi `--settings "<file>"`. Gli snapshot contengono estratti redatti, citazioni e hash. La cronologia delle chat è esclusa. [Dettagli della skill](skills/awdf-describe/README.md) · [Guida di installazione](docs/INSTALLATION.md)
 
 Le raccolte documentali consultate tramite istruzioni applicabili vengono rappresentate come knowledge base, con percorso, fonte della prescrizione e collegamento al client. Il report conserva i punti di consultazione raggiunti (indice, `AGENTS_WIKI.md`, routing dei topic) e il relativo meccanismo. Riconosce anche i link nelle tabelle `Trigger / Required context` e i percorsi Markdown con spazi codificati come `%20`. Una cartella chiamata `wiki` senza riferimenti operativi non basta; una consultazione facoltativa non diventa obbligatoria. Le wiki remote, ad esempio in Teams, richiedono un modello di connessione distinto e non vengono interrogate dallo scanner statico. Per applicare queste regole a un report già esportato occorre rigenerarlo dalle radici autorizzate.
 
@@ -59,7 +33,7 @@ Il collegamento operativo diretto all’indice di una raccolta ne rappresenta an
 
 La mappa mostra le raccolte nella categoria Knowledge base, senza una categoria Documentazione separata. Indici e documenti della raccolta restano nel report e tra i punti di consultazione; non aggiungono elementi alla mappa. Un documento singolo non diventa automaticamente una knowledge base.
 
-## Esplorare il setup
+## App di riferimento
 
 Le sezioni separano mappa, descrizione, checklist, valutazione, simulazione statica ed esecuzioni osservate. La ricerca si può azzerare con ×; i filtri della mappa restano attivi cambiando sezione. Le liste di istruzioni, criteri e prove mostrano dodici elementi per pagina. Le frecce della tastiera, Home ed End permettono di cambiare sezione.
 
@@ -78,7 +52,7 @@ npm run skill:install:all -- --scope=project --workspace="D:/progetti/mio-proget
 
 Per vedere le destinazioni aggiungi `--dry-run`. Le copie installate registrano il percorso assoluto degli script del runtime e funzionano anche da un workspace esterno; mantenere questo checkout e `node_modules` disponibili. Se sposti il runtime, ripeti l’installazione. Una destinazione con skill estranee viene rifiutata prima di copiare qualsiasi file. Le copie gestite dall’installer possono essere aggiornate ripetendo il comando. Dettagli nel [README delle skill](skills/README.md).
 
-- [awdf-describe](skills/awdf-describe/SKILL.md): produce la descrizione AWDF 2.0.
+- [awdf-describe](skills/awdf-describe/SKILL.md) produce la descrizione AWDF 2.0 e la mappa HTML offline.
 - [awdf-assess](skills/awdf-assess/SKILL.md): raccoglie obiettivo, task, percorso e tool, giudica ogni criterio con citazioni esatte e produce un draft. `node scripts/assess-setup.mjs ai-setup.json draft.json setup-evaluation.json` valida e calcola i risultati. Per più tool produrre file separati.
 - [awdf-prompt-evaluate](skills/awdf-prompt-evaluate/SKILL.md): esegue il prompt nella sessione corrente, mantenendone i permessi, e documenta gli eventi osservati. Non avvia sessioni AI dall'app.
 
@@ -100,7 +74,7 @@ La skill prepara il contesto con session ID e versione reali, avvia `prompt:run 
 
 Panoramica radiale con tool principale al centro, espansione dei dettagli con ELK, ricerca, filtri, tastiera, palette e pannello prove. Le relazioni distinguono structural/configured/available/contractual/observed e conservano gli ID originali anche nei gruppi. Importare descrizioni, valutazioni ed esecuzioni dallo stesso pulsante; associazioni con report, snapshot, tool o task incompatibili vengono rifiutate senza sostituire il risultato accettato.
 
-HTML offline e PNG includono il registro completo. I percorsi strutturati sono opt-in; il testo libero può contenere percorsi. Esportazioni troppo grandi falliscono esplicitamente. La simulazione statica rimane distinta dalle esecuzioni osservate. L'app non avvia scansioni né sessioni AI.
+HTML offline e PNG includono il registro completo. I percorsi strutturati sono opt-in; il testo libero può contenere percorsi. Esportazioni troppo grandi falliscono esplicitamente. La simulazione statica rimane distinta dalle esecuzioni osservate. L’app avvia solo la scansione locale esplicita; non avvia sessioni AI.
 
 ## Verifica
 

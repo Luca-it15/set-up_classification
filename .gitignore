@@ -8,6 +8,8 @@ dist/
 
 # Local scan output and workspace-specific settings (may contain private paths/data)
 ai-setup.json
+ai-setup.awdf
+ai-setup.html
 ai-setup-settings.json
 *-setup-report.json
 setup-scan-report.json

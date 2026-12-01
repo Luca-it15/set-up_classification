@@ -38,10 +38,10 @@ export function installSkills({tool='all',scope='user',workspace=RUNTIME_ROOT,dr
     fs.mkdirSync(path.dirname(result.target),{recursive:true});
     fs.cpSync(path.join(RUNTIME_ROOT,'skills',result.skill),result.target,{recursive:true});
     const source=fs.readFileSync(path.join(result.target,'SKILL.md'),'utf8');
-    const installed=source.replace(/node scripts\/([a-z-]+\.mjs)/g,(_match,name)=>'node '+JSON.stringify(path.join(RUNTIME_ROOT,'scripts',name).replaceAll('\\','/')))+`
+    const installed=source.replaceAll('<HOST_CLIENT>',result.client).replaceAll('<RUNTIME_ROOT>',RUNTIME_ROOT.replaceAll('\\','/')).replace(/node scripts\/([a-z-]+\.mjs)/g,(_match,name)=>'node '+JSON.stringify(path.join(RUNTIME_ROOT,'scripts',name).replaceAll('\\','/')))+`
 ## Installed runtime
 
-Runtime repository: ${RUNTIME_ROOT.replaceAll('\\','/')}. Resolve repository-relative catalog/schema references there. Task files, output and settings arguments stay in the authorized workspace. Keep the runtime checkout and its node_modules available; reinstall the skills if you move it.
+Runtime repository: ${RUNTIME_ROOT.replaceAll('\\','/')}; resolve catalog/schema paths here. Keep its node_modules available. Task/output/settings paths belong to the authorized workspace. Reinstall after moving runtime.
 `;
     fs.writeFileSync(path.join(result.target,'SKILL.md'),installed);
     const readme=path.join(result.target,'README.md');
