@@ -92,3 +92,14 @@
 .sef-page .rule-card p { line-height:1.55; }
 .sef-page input { max-width:100%; }
 .sef-page .header-actions { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+
+.sef-actions,.sef-metrics { display:flex; flex-wrap:wrap; gap:14px; align-items:center; margin:16px 0; }
+.sef-actions label { min-width:0; }
+.sef-metrics .rule-card { flex:1 1 155px; padding:18px; font-size:14px; }
+.sef-metrics strong { display:block; font-size:28px; margin-bottom:5px; }
+.sef-scroll { overflow:auto; max-width:100%; }
+.sef-page table { border-collapse:collapse; width:100%; text-align:left; font-size:14px; }
+.sef-page td,.sef-page th { padding:12px; border-bottom:1px solid var(--ui-border); min-width:105px; }
+.sef-page th { color:var(--ui-muted); font-weight:550; }
+.sef-page .rule-list { min-width:0; grid-template-columns:minmax(0,1fr); }
+.sef-page > section { margin:14px 0; }

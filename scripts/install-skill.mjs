@@ -47,7 +47,7 @@ Runtime repository: ${RUNTIME_ROOT.replaceAll('\\','/')}; resolve catalog/schema
     const readme=path.join(result.target,'README.md');
     if(fs.existsSync(readme)){
       const guide=path.join(RUNTIME_ROOT,'docs/INSTALLATION.md').replaceAll('\\','/');
-      fs.writeFileSync(readme,fs.readFileSync(readme,'utf8').replaceAll('../../docs/INSTALLATION.md','<'+guide+'>')+`\nRuntime: ${RUNTIME_ROOT.replaceAll('\\','/')}. Eseguire i comandi npm di questo README dalla cartella del runtime. I comandi Node nel SKILL.md installato hanno percorsi assoluti.\n`);
+      fs.writeFileSync(readme,fs.readFileSync(readme,'utf8').replaceAll('../../docs/INSTALLATION.md','<'+guide+'>').replaceAll('../../docs/AI-SEF.md','<'+path.join(RUNTIME_ROOT,'docs/AI-SEF.md').replaceAll('\\','/')+'>')+`\nRuntime: ${RUNTIME_ROOT.replaceAll('\\','/')}. Eseguire i comandi npm di questo README dalla cartella del runtime. I comandi Node nel SKILL.md installato hanno percorsi assoluti.\n`);
     }
     fs.writeFileSync(path.join(result.target,'.awdf-install.json'),JSON.stringify({skill:result.skill,client:result.client,runtime_root:RUNTIME_ROOT,version:'2.0.0'},null,2)+'\n');
   }

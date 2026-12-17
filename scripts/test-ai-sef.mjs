@@ -1,3 +1,6 @@
+import {dashboard,summarize} from '../src/evaluator/governance.js';
+import {createRunReport} from '../src/runtime/report.js';
+import {setupReference} from '../src/evaluator/assessment.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -59,4 +62,58 @@ test('Register only a linked source pair, refuse overwrite and invalid baseline'
 test('Optional skill is installable with resolved runtime',()=>{
   const [skill]=installSkills({workspace:temp(),tool:'codex',scope:'project',skills:['ai-sef-inspect']});
   assert.doesNotMatch(fs.readFileSync(path.join(skill.target,'SKILL.md'),'utf8'),/node scripts\//);
+});
+
+const org={setup_id:'DEMO',team:'QA Team',version:'1',task_family:'Test',risk_tier:2};
+test('Classify declared and observed changes without exporting config secrets',()=>{
+  const old=structuredClone(current);
+  const config=old.extensions['org.awdf.description'].snapshot.files[1];
+  config.content='model="private-value"\napproval_policy="always"';
+  config.sha256='a'.repeat(64);
+  const inspection=inspectSetup(current,old,{}, {current:org,previous:{...org,risk_tier:1}});
+  const axis=k=>inspection.materiality.axes.find(a=>a.key===k);
+  assert.equal(axis('model').status,'candidate');
+  assert.equal(axis('control').priority,'risk_review');
+  assert.equal(axis('risk_tier').status,'declared_change');
+  assert.equal(axis('autonomy').status,'unknown');
+  assert.doesNotMatch(JSON.stringify(inspection),/private-value/);
+  assert.equal(dashboard([inspection,inspection]).setups.length,1);
+  assert.throws(()=>inspectSetup(current,old,{}, {current:org,previous:{...org,team:'other'}}));
+});
+test('Install AI-SEF on all client paths and both scopes',()=>{
+  for(const scope of ['user','project']) {
+    const home=temp();
+    const results=installSkills({workspace:home,home,tool:'all',scope,skills:['ai-sef-inspect']});
+    assert.deepEqual(results.map(r=>path.relative(home,r.target).split(path.sep)[0]),['.agents','.claude',scope==='user'?'.copilot':'.github']);
+    for(const r of results)assert.ok(fs.existsSync(path.join(r.target,'SKILL.md')));
+  }
+});
+test('Real exit codes, agent evidence checks and comparable series only',()=>{
+  const dir=temp(),ctx=path.join(dir,'org.json'),runFile=path.join(dir,'run.json');
+  fs.writeFileSync(ctx,JSON.stringify({current:org}));
+  const execute=(name,args=[],status=0)=>{
+    const out=path.join(dir,name);
+    const p=spawnSync(process.execPath,['scripts/ai-sef-benchmark.mjs',file,'--context',ctx,'--task','test','--protocol','P1','--out',out,...args,'--',process.execPath,'-e','process.exit('+status+')'],{encoding:'utf8'});
+    return {p,s:fs.existsSync(out)?JSON.parse(fs.readFileSync(out)):null};
+  };
+  const good=execute('pass'),bad=execute('fail',[],1);
+  assert.equal(good.p.status,0,good.p.stderr);
+  assert.equal(bad.p.status,1,bad.p.stderr);
+  assert.equal(bad.s.exit_code,1);
+  const next={...good.s,at:'2099-01-01T00:00:00Z',organization:{...org,version:'2'},id:'next',exit_code:1};
+  const groups=summarize(dashboard([good.s,good.s,bad.s,next]).samples);
+  assert.equal(groups.length,2);
+  assert.equal(groups[0][1].delta_pp,-100);
+  assert.equal(groups[0][1].tokens.mean,null);
+  const start='2026-10-10T00:00:00Z';
+  const base={...setupReference(current),objective:'Test',task:'Test',task_path:'.',tool_id:'codex',session_id:'s',run_id:'r',started_at:start,client_version:'fixture-only',prompt:'Test'};
+  const events=['tool_result','turn_end'].map((type,i)=>({id:String(i),type,session_id:'s',tool_id:'codex',phase:'task',provenance:'native_hook',timestamp:new Date(Date.parse(start)+1000*i).toISOString()}));
+  const run=createRunReport(current,base,events);
+  fs.writeFileSync(runFile,JSON.stringify(run));
+  assert.equal(execute('rejected',['--run',runFile]).s,null);
+  fs.writeFileSync(runFile,JSON.stringify({...run,client_version:'1.0'}));
+  const observed=execute('observed',['--run',runFile]);
+  assert.equal(observed.p.status,0,observed.p.stderr);
+  assert.equal(observed.s.task_ms,1000);
+  assert.throws(()=>dashboard([observed.s,{...observed.s,id:'other'}]));
 });

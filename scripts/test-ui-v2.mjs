@@ -42,6 +42,21 @@ try{
   await page.getByPlaceholder('TEAM-BUGFIX').fill('TEST');
   const [note]=await Promise.all([page.waitForEvent('download'),page.getByText('Scarica nota Markdown').click()]);
   assert.equal(note.suggestedFilename(),'awdf-TEST.md');
+  const current={setup_id:'DEMO',team:'QA Team',version:'1',task_family:'Test'};
+  await page.getByLabel('Contesto del team').setInputFiles({name:'org.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({current}))});
+  await page.getByText('QA Team · DEMO · Test · 1').waitFor();
+  const [inspection]=await Promise.all([page.waitForEvent('download'),page.getByText('Esporta JSON',{exact:true}).click()]);
+  await page.locator('#tab-org').click();
+  await page.getByLabel('Aggiungi dati').setInputFiles({name:'inspection.json',mimeType:'application/json',buffer:fs.readFileSync(await inspection.path())});
+  await page.getByText('QA Team · DEMO',{exact:true}).waitFor();
+  const sample={format:'ai-sef-benchmark',version:1,organization:current,mode:'acceptance',tool:'local',
+    report_id:report.metadata.report_id,snapshot_id:report.extensions['org.awdf.description'].snapshot.id,
+    command_hash:'a'.repeat(64),task:'UI check',protocol:'ui-v1',test_ms:200,at:new Date().toISOString()};
+  await page.getByLabel('Aggiungi dati').setInputFiles([0,1].map(exit_code=>({name:'sample'+exit_code+'.json',
+    mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...sample,id:'ui-'+exit_code,exit_code}))})));
+  await page.getByText('1/2 · 50.0%').waitFor();
+  await page.locator('.sef-actions select').selectOption('QA Team');
+  await page.getByText('1/2 · 50.0%').waitFor();
   await page.locator('#tab-setup').click();
   await page.locator('.react-flow__node').first().focus();await page.keyboard.press('Enter');
   await page.getByRole('button',{name:'Espandi elementi',exact:true}).click();

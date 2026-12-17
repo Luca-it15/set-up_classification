@@ -1,3 +1,4 @@
+import {Organization} from './components/Organization.jsx';
 import {AiSefPage} from './components/AiSefPage.jsx';
 import { t } from './i18n/index.js';
 import { useLanguage, setLanguage, LANGUAGES } from './i18n/index.js';
@@ -37,7 +38,7 @@ const normalizeManualComponents = components => components.map(component => ({
 }));
 
 const hasUnnamedManualComponent = components => components.some(component => !component.name.trim() || hasUnnamedManualComponent(component.elements || []));
-const views=[['setup','Mappa setup'],['description','Descrizione'],['checklist','Checklist statica'],['assessment','Valutazione'],['simulator','Prompt Lab'],['runs','Esecuzioni'],['sef','AI-SEF'],['builder','Setup builder']];
+const views=[['setup','Mappa setup'],['description','Descrizione'],['checklist','Checklist statica'],['assessment','Valutazione'],['simulator','Prompt Lab'],['runs','Esecuzioni'],['sef','AI-SEF'],['org','Organizzazione'],['builder','Setup builder']];
 const settingsSignature = settings => JSON.stringify({...settings,viewer:{...settings.viewer,palettes:loadPaletteConfigs(settings)}});
 
 export default function App() {
@@ -123,7 +124,7 @@ export default function App() {
     return () => { active = false; };
   }, [loadAttempt]);
 
-  useEffect(() => { document.title = t(({setup:t('Mappa setup'),description:t('Descrizione'),checklist:t('Checklist statica'),assessment:t('Valutazione'),runs:t('Esecuzioni'),simulator:'Prompt Lab',sef:'AI-SEF',builder:t('Setup builder')})[activeView]) + ' · AI Setup Atlas'; }, [activeView, language]);
+  useEffect(() => { document.title = t(({setup:t('Mappa setup'),description:t('Descrizione'),checklist:t('Checklist statica'),assessment:t('Valutazione'),runs:t('Esecuzioni'),simulator:'Prompt Lab',sef:'AI-SEF',org:'Organizzazione',builder:t('Setup builder')})[activeView]) + ' · AI Setup Atlas'; }, [activeView, language]);
 
   const updatePaletteColor = (section, key, value) => setPaletteConfigs(configs => ({ ...configs, [paletteId]: { ...configs[paletteId], [section]: { ...configs[paletteId][section], [key]: value } } }));
   const resetPalette = () => setPaletteConfigs(configs => ({ ...configs, [paletteId]: clonePalette(PALETTES[paletteId]) }));
@@ -215,11 +216,12 @@ export default function App() {
     {loadError&&<div className="load-error" role="alert"><p>{t('Impossibile caricare i dati locali. Puoi importare un file o riprovare.')} {loadError}</p><button disabled={loading} onClick={()=>setLoadAttempt(value=>value+1)}>{t('Riprova')}</button></div>}
     <div id="active-panel" role="tabpanel" aria-labelledby={'tab-'+activeView} tabIndex={-1} aria-busy={loading||importing}>
     {notice && !settingsOpen && <div className="notice" role="status" aria-live="polite">{t(notice)}<button aria-label={t("Chiudi messaggio")} onClick={() => setNotice('')}>×</button></div>}
-    {(activeView==='setup'||activeView==='description'||(!report&&activeView!=='builder')) && !loading && <DescriptionScan scan={scan} settings={savedSettings} dirty={settingsDirty} disabled={loading||importing||saving} report={report} configure={()=>{setSettingsSection('workspace');setSettingsOpen(true);}}/>}
+    {(activeView==='setup'||activeView==='description'||(!report&&activeView!=='builder'&&activeView!=='org')) && !loading && <DescriptionScan scan={scan} settings={savedSettings} dirty={settingsDirty} disabled={loading||importing||saving} report={report} configure={()=>{setSettingsSection('workspace');setSettingsOpen(true);}}/>}
     <div className="app-progress" role="status" aria-live="polite">{loading?t('Caricamento del setup…'):importing?t('Validazione del documento…'):''}</div>
     {report&&<div hidden={activeView!=='setup'}><SetupGraph report={report} palette={palette}/></div>}
     {report&&<AiSefPage active={activeView==='sef'} key={report.metadata.report_id+report.extensions['org.awdf.description'].snapshot.id} report={report}/>}
-    {activeView==='sef'&&report?null:activeView==='builder'?<SetupBuilder draft={builderDraft} setDraft={setBuilderDraft} stored={builderStored} report={report || {components:[]}} setNotice={setNotice}/>:!report&&!loading?<section className="evaluation-page"><div className="evaluation-empty"><h1>{t('Descrivi il tuo setup AI')}</h1><p>{t('Genera la descrizione con la scansione locale oppure importa un file AWDF 2.0.')}</p><button disabled={importing||loading||scan.busy||scan.checking} onClick={()=>reportInput.current.click()}>{t('Importa AWDF')}</button><button disabled={importing||scan.busy||scan.checking} onClick={loadExample}>{t('Carica esempio')}</button></div></section>:!report||activeView==='setup'?null:activeView==='description'?<DescriptionPage report={report}/>:activeView==='checklist'?<EvaluationPage report={report}/>:activeView==='assessment'||activeView==='runs'?<ArtifactsPage type={activeView} artifact={activeView==='assessment'?assessment:runReport} onImport={()=>reportInput.current.click()}/>:<PromptLabPage prompt={prompt} setPrompt={setPrompt} run={runSimulation} result={result} report={report}/>}
+    <Organization active={activeView==='org'}/>
+    {activeView==='org'||(activeView==='sef'&&report)?null:activeView==='builder'?<SetupBuilder draft={builderDraft} setDraft={setBuilderDraft} stored={builderStored} report={report || {components:[]}} setNotice={setNotice}/>:!report&&!loading?<section className="evaluation-page"><div className="evaluation-empty"><h1>{t('Descrivi il tuo setup AI')}</h1><p>{t('Genera la descrizione con la scansione locale oppure importa un file AWDF 2.0.')}</p><button disabled={importing||loading||scan.busy||scan.checking} onClick={()=>reportInput.current.click()}>{t('Importa AWDF')}</button><button disabled={importing||scan.busy||scan.checking} onClick={loadExample}>{t('Carica esempio')}</button></div></section>:!report||activeView==='setup'?null:activeView==='description'?<DescriptionPage report={report}/>:activeView==='checklist'?<EvaluationPage report={report}/>:activeView==='assessment'||activeView==='runs'?<ArtifactsPage type={activeView} artifact={activeView==='assessment'?assessment:runReport} onImport={()=>reportInput.current.click()}/>:<PromptLabPage prompt={prompt} setPrompt={setPrompt} run={runSimulation} result={result} report={report}/>}
     </div>
     {exportOpen && <ExportSetupDialog report={report} palette={palette} language={language} close={() => setExportOpen(false)} setNotice={setNotice}/>}
     {settingsOpen && <SettingsEditor openBuilder={() => { setSettingsOpen(false); setActiveView('builder'); }} settings={appSettings} setSettings={setAppSettings} section={settingsSection} setSection={setSettingsSection} paletteId={paletteId} setPaletteId={setPaletteId} palette={palette} groups={settingsGroups} updateColor={updatePaletteColor} reset={resetPalette} importSettings={() => settingsInput.current.click()} exportSettings={exportSettings} notice={notice} saving={saving||scan.busy} save={saveSettings} close={() => setSettingsOpen(false)} setNotice={setNotice} dirty={settingsDirty} />}

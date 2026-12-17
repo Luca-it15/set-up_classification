@@ -1,3 +1,4 @@
+import {classifyChanges} from './governance.js';
 import {stableJson} from './snapshot.js';
 import {classifyDescription} from './static-classifier.js';
 
@@ -65,7 +66,7 @@ function scope(report) {
     [...report.scope.excluded].sort(),report.metadata.analysis_level,snapshot(report).context.task_path]);
 }
 
-export function inspectSetup(report,previous=null,policy={}) {
+export function inspectSetup(report,previous=null,policy={},context=null) {
   if (previous && scope(previous)!==scope(report)) throw Error('Workspace, radici, esclusioni, livello o percorso del task diversi.');
   if (previous && Date.parse(previous.metadata.created_at)>Date.parse(report.metadata.created_at)) throw Error('La versione precedente è più recente del report attivo.');
   if (!policy || typeof policy!=='object' || Array.isArray(policy) || Object.keys(policy).some(k=>!['required','forbidden'].includes(k) || !Array.isArray(policy[k]))) throw Error('Policy non valida');
@@ -82,6 +83,7 @@ export function inspectSetup(report,previous=null,policy={}) {
   }
   const {summary,outcomes} = classifyDescription(report);
   return {format:'ai-sef-inspection',version:1,current:reference(report),
+    materiality:classifyChanges(changes,context,[...rows,...(previous?inventory(previous):[])],previous?snapshot(previous).files:[],snapshot(report).files),
     previous:previous && reference(previous),changes,checks,
     snapshot_changed:previous ? snapshot(previous).id!==snapshot(report).id : null,
     manifest:rows,static_checks:{summary,results:outcomes.map(({rule_id,outcome})=>({rule_id,outcome}))},
@@ -107,6 +109,8 @@ export function sourceNote(result,setup,date=new Date().toISOString().slice(0,10
     ...(changes?.length?changes.map(c=>'- '+c.change+' '+label((c.after||c.before)[0])):
       [previous?'Nessuna differenza negli elementi confrontati.':'Manca una versione precedente.']),
     ...(result.snapshot_changed?['Lo snapshot è cambiato. Verificare anche contesto e relazioni.']:[]),
+    '','## Materialità · conferma richiesta',...result.materiality.axes.map(a=>'- '+a.label+' · '+a.status+' · '+a.evidence.length),
+    'Altre differenze da esaminare · '+result.materiality.other.length,
     '','## Controlli statici',...static_checks.results.map(r=>'- '+r.rule_id+' · '+r.outcome),
     ...checks.map(c=>'- '+c.rule+' `'+literal(c.path)+'` · '+(c.review?'da verificare':'riscontro atteso')),
     '','## Limiti e conferme',...limits.map(s=>'- '+s),''].join('\n');

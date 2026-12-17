@@ -40,3 +40,53 @@ Passa la nota alla skill `ai-sef-setup-review`. Collega la nota alla review e al
 - La CLI e Atlas validano entrambi i documenti e l’integrità degli snapshot. Il confronto richiede stesso nome del workspace, radici, esclusioni, livello e percorso del task. Il report precedente non può essere successivo al corrente.
 - La chiave di confronto combina tipo, percorso e nome. Spostamenti e rinomine appaiono come rimozione e aggiunta. Cambiamenti di stato, sottotipo, applicabilità delle istruzioni e hash acquisiti possono produrre modifiche. I file troncati e la redazione limitano la copertura. Verifica a parte relazioni, policy esterne e condizioni operative.
 - `changes: null` indica la prima osservazione. Un elenco vuoto riguarda solo gli elementi confrontati. La review conferma materialità, rischio, autonomia, controlli, versione, benefici e costi. Nessun punteggio automatico di efficacia o valutazione individuale.
+
+## Installare la skill su più client
+
+Esegui il comando del client scelto dal checkout Atlas con le dipendenze installate. Aggiungi --workspace="D:/percorso/progetto" per una cartella diversa. Per l'installazione personale sostituisci --scope=project con --scope=user.
+
+```powershell
+npm run ai-sef:copilot -- --scope=project
+npm run ai-sef:claude -- --scope=project
+npm run ai-sef:codex -- --scope=project
+npm run skill:install -- all --scope=project --skill=ai-sef-inspect --dry-run
+```
+
+Le cartelle di progetto sono .github/skills, .claude/skills e .agents/skills. Per Copilot personale viene usata .copilot/skills. L'installer non modifica hook o permessi.
+
+## Materialità e dashboard
+
+Nella scheda AI-SEF scarica il modello del contesto, compilalo e ricaricalo. Oppure usa la CLI con --context contesto.json. Esempio con valori illustrativi.
+
+```json
+{
+  "current": {
+    "setup_id":"TEAM-BUGFIX", "team":"Prodotto", "task_family":"Bugfix",
+    "version":"2", "risk_tier":2, "next_review":"2027-01-15",
+    "permission":"branch-write", "control":"review obbligatoria"
+  },
+  "previous": {
+    "setup_id":"TEAM-BUGFIX", "team":"Prodotto", "task_family":"Bugfix",
+    "version":"1", "risk_tier":1, "permission":"read-only", "control":"review obbligatoria"
+  }
+}
+```
+
+Ometti previous se manca il report precedente. I primi quattro campi sono stringhe obbligatorie. Il livello di rischio è un intero da 1 a 3. Le altre dimensioni dichiarabili come testo sono model, agent, skill, knowledge, instruction, autonomy. Evita informazioni personali e segreti, perché il contesto è incluso negli export.
+
+La classificazione segnala una variazione dichiarata quando i valori sono diversi. In assenza di una variazione dichiarata segnala come candidate le differenze tecniche associate alla dimensione, anche se il valore dichiarato è invariato. Si considerano i tipi delle risorse, i file nelle raccolte e alcune chiavi esplicite TOML e JSON, tra cui model, model_provider, sandbox_mode, approval_policy e permissions. Il riconoscimento è euristico. Le differenze senza corrispondenza restano visibili. I cambiamenti relativi a rischio, permessi, autonomia e controlli richiedono un riesame prioritario. Il team conferma la rilevanza e decide se aggiornare la versione.
+
+Nella scheda Organizzazione importa insieme i JSON delle ispezioni con contesto (anche da raw/sources) e delle prove. L'app mostra l'ispezione più recente per team, setup e famiglia di task. Filtra per team ed esporta il riepilogo. Conserva gli originali per riaprire la vista. Le importazioni restano nella memoria della pagina. Usa esclusivamente fonti attendibili, perché i JSON non sono firmati.
+
+## Misurare l'efficacia
+
+Definisci prima il task, gli input, i criteri di successo e una procedura ripetibile. Lavora sul checkout corrispondente al report e agli output dell'agente. Esegui lo stesso comando di verifica, con gli stessi test e dati, su ogni versione. Cambia identificativo del protocollo quando cambia il contenuto della verifica. Il digest riguarda gli argomenti del comando, non il contenuto dei file. Il comando viene eseguito nella directory corrente con i tuoi permessi. Usa solo eseguibili e argomenti che hai verificato.
+
+```powershell
+node scripts/ai-sef-benchmark.mjs ai-setup.awdf --context contesto.json --task fix-01 --protocol regressione-v1 --out prova-01.json -- node --test scripts/test-ai-sef.mjs
+node scripts/ai-sef-benchmark.mjs ai-setup.awdf --context contesto.json --task fix-01 --protocol regressione-v1 --run prompt-run.json --out prova-02.json -- node --test scripts/test-ai-sef.mjs
+```
+
+Il primo comando misura soltanto la verifica locale. Il secondo richiede una run AWDF dello stesso report, conclusa con risultati nativi e un evento terminale. La durata della sessione include il tempo fino alla chiusura. La provenienza nativa è dichiarata nel file, senza autenticazione esterna. Il runner non avvia agenti e non dimostra che l'output esaminato sia stato prodotto dalla run. Usa una nuova run per ogni replica. Le opzioni facoltative --review-minutes, --tokens e --cost-eur raccolgono misure dichiarate prima del separatore --.
+
+Il runner registra durata e codice di uscita, anche per test falliti. Restituisce 0 per verifica superata, 1 per verifica fallita, 2 per errore operativo. Interruzioni, errori di avvio e timeout non sono prove valide. Assegna un file nuovo a ogni prova. La dashboard separa modalità, team, setup, attività, task, protocollo, tool, comando e hash del prompt. Confronta versioni e snapshot con la prima serie osservata per data della prova. Esamina denominatori, differenze di ambiente e composizione del campione prima di attribuire miglioramenti al setup.

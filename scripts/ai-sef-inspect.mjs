@@ -37,11 +37,12 @@ function register(root,setup,result) {
 
 try {
   const {values,positionals}=parseArgs({allowPositionals:true,options:{
-    previous:{type:'string'},policy:{type:'string'},'wiki-root':{type:'string'},'setup-id':{type:'string'}
+    context:{type:'string'},previous:{type:'string'},policy:{type:'string'},'wiki-root':{type:'string'},'setup-id':{type:'string'}
   }});
   if(positionals.length!==1 || ('wiki-root' in values)!==('setup-id' in values) ||
-    Object.values(values).some(v=>!v.trim())) throw Error('Uso: ai-sef-inspect <report> [--previous <report>] [--policy <json>] [--wiki-root <registro> --setup-id <id>]');
+    Object.values(values).some(v=>!v.trim())) throw Error('Uso: ai-sef-inspect <report> [--previous <report>] [--context org.json] [--policy <json>] [--wiki-root <registro> --setup-id <id>]');
   const result=inspectSetup(readReport(positionals[0]),values.previous?readReport(values.previous):null,
-    values.policy?JSON.parse(fs.readFileSync(values.policy,'utf8')):{});
+    values.policy?JSON.parse(fs.readFileSync(values.policy,'utf8')):{},values.context?JSON.parse(fs.readFileSync(values.context,'utf8')):null);
+  if(values['setup-id'] && result.materiality.current && values['setup-id']!==result.materiality.current.setup_id)throw Error('Setup ID discordante');
   console.log(JSON.stringify(values['wiki-root']?register(values['wiki-root'],values['setup-id'],result):result,null,2));
 } catch(error) { console.error(error.message);process.exitCode=1; }

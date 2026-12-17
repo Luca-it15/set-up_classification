@@ -42,7 +42,9 @@ npm run skill:install -- codex --scope=project --skill=ai-sef-inspect
 npm run ai-sef:inspect -- ai-setup.awdf --previous precedente.awdf
 ```
 
-[Guida alla registrazione e ai controlli](docs/AI-SEF.md) · [AI-SEF](https://github.com/Luca-it15/ai-sef)
+Usa il modello di contesto per classificare le modifiche sulle dieci dimensioni AI-SEF. Nella scheda **Organizzazione** importa più ispezioni e i risultati di `ai-sef:benchmark` per confrontare versioni per team. La skill si installa anche con `npm run ai-sef:copilot -- --scope=project` e `npm run ai-sef:claude -- --scope=project`.
+
+[Guida alla registrazione, alla dashboard e ai benchmark](docs/AI-SEF.md) · [AI-SEF](https://github.com/Luca-it15/ai-sef)
 
 ## App di riferimento
 
