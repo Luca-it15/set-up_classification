@@ -14,14 +14,16 @@ function inventory(report) {
   const sources = new Map(description(report).instruction_sources.map(s => [s.path,s]));
   const files = new Map(snapshot(report).files.map(f => [f.path,f]));
   const rows = report.components.map(c => {
-    const source = sources.get(c.path);
+    // A client may use its instruction document as its detection path.
+    const source = c.kind==='document' ? sources.get(c.path) : undefined;
     const field = source ? 'instructions' : fields[c.kind] || 'resources';
     return {field, kind:c.kind, name:c.name, path:c.path, subtype:c.subtype,
       status:c.usage_status, tools:source?.applicable_tool_ids.slice().sort(),
       id:c.id};
   });
   const paths = new Set(rows.map(r => r.path));
-  for (const [path,source] of sources) if (!paths.has(path)) {
+  const instructionPaths = new Set(rows.filter(r=>r.field==='instructions').map(r=>r.path));
+  for (const [path,source] of sources) if (!instructionPaths.has(path)) {
     rows.push({field:'instructions',kind:'instruction',name:path,path,tools:source.applicable_tool_ids.slice().sort()});
   }
   for (const path of files.keys()) if (!paths.has(path) && !sources.has(path)) {

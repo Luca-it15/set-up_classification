@@ -8,12 +8,28 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {inspectSetup,sourceNote} from '../src/evaluator/aiSef.js';
 import {installSkills} from './install-skill.mjs';
+import {fixture} from './lib/fixtures-v2.mjs';
 
 const file='examples/codex-workspace.ai-setup.json';
 const current=JSON.parse(fs.readFileSync(file));
 const cli=(...args)=>spawnSync(process.execPath,['scripts/ai-sef-inspect.mjs',...args],{encoding:'utf8'});
 fs.mkdirSync('.tmp-evidence-checks',{recursive:true});
 const temp=()=>fs.mkdtempSync(path.resolve('.tmp-evidence-checks/sef-'));
+
+test('Copilot and its instruction document retain distinct roles at the same path',()=>{
+  const file='.github/copilot-instructions.md';
+  const {report}=fixture('codex',{
+    'AGENTS.md':'Read `.github/copilot-instructions.md`.\n',
+    'CLAUDE.md':'Run `npm test`.\n',
+    '.claude/settings.json':'{}',
+    '.github/copilot/settings.json':'{}',
+    [file]:'Run `npm test`.\n'
+  },{tools:[]});
+  const {manifest}=inspectSetup(report);
+  assert.deepEqual(manifest.filter(r=>r.path===file).map(r=>r.kind+':'+r.field).sort(),
+    ['document:instructions','tool:channels']);
+  assert.equal(manifest.filter(r=>r.field==='channels').length,3);
+});
 
 test('Manifest, controls and no implicit baseline',()=>{
   const result=inspectSetup(current,null,{required:['AGENTS.md','missing'],forbidden:['.codex/config.toml']});
