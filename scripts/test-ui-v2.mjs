@@ -34,6 +34,15 @@ try{
   await page.getByRole('button',{name:'Carica esempio',exact:true}).click();
   await page.locator('.react-flow__node').first().waitFor();
   assert.ok(await page.locator('.react-flow__node').count()>1);
+  const awdf={name:'setup.awdf',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(report))};
+  await page.locator('input[type=file]').first().setInputFiles(awdf);
+  await page.getByRole('tab',{name:'AI-SEF'}).click();
+  await page.getByLabel('Report precedente').setInputFiles(awdf);
+  await page.getByText(/0 differenze/).waitFor();
+  await page.getByPlaceholder('TEAM-BUGFIX').fill('TEST');
+  const [note]=await Promise.all([page.waitForEvent('download'),page.getByText('Scarica nota Markdown').click()]);
+  assert.equal(note.suggestedFilename(),'awdf-TEST.md');
+  await page.locator('#tab-setup').click();
   await page.locator('.react-flow__node').first().focus();await page.keyboard.press('Enter');
   await page.getByRole('button',{name:'Espandi elementi',exact:true}).click();
   await page.getByRole('button',{name:'Panoramica',exact:true}).waitFor();

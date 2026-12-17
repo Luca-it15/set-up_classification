@@ -6,7 +6,7 @@ Esegue un prompt nella sessione corrente e confronta istruzioni con eventi osser
 npm run setup:github_copilot
 npm run recorder:prepare:github_copilot -- "D:/progetti/mio-progetto"
 # Dopo riavvio, trust e verifica degli hook:
-npm run prompt:begin -- "D:/progetti/mio-progetto/.awdf-runs" ai-setup.json run-context.json
+npm run prompt:begin -- "D:/progetti/mio-progetto/.awdf-runs" ai-setup.awdf run-context.json
 npm run prompt:phase -- "D:/progetti/mio-progetto/.awdf-runs" "<run-id>" evaluation
 npm run prompt:finalize -- "D:/progetti/mio-progetto/.awdf-runs" "<run-id>"
 ```

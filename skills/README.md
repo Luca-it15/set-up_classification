@@ -1,11 +1,12 @@
 # Skill AWDF
 
-Le tre skill condividono il runtime del classificatore, ma producono artefatti separati.
+Le tre skill di base condividono il runtime del classificatore, ma producono artefatti separati.
 
 | Skill | Input | Output |
 |---|---|---|
 | [awdf-describe](awdf-describe/README.md) | Workspace del task o impostazioni selezionate | `ai-setup.awdf` e `ai-setup.html` offline |
 | [awdf-assess](awdf-assess/README.md) | Descrizione, obiettivo, task, tool | `setup-evaluation.json` e Markdown |
+| [ai-sef-inspect](ai-sef-inspect/README.md) (facoltativa) | Report corrente e precedente opzionale | Ispezione e nota per AI-SEF |
 | [awdf-prompt-evaluate](awdf-prompt-evaluate/README.md) | Descrizione, prompt e sessione corrente | `prompt-run.json` e Markdown |
 
 Dal repository:

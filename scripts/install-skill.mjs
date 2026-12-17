@@ -22,7 +22,7 @@ export function parseInstallOptions(args) {
 }
 export function installSkills({tool='all',scope='user',workspace=RUNTIME_ROOT,dryRun=false,home=os.homedir(),existingOnly=false,skills=SKILLS}={}) {
   if(!['all',...CLIENTS].includes(tool)||!['project','user'].includes(scope))throw Error('Tool o scope non supportato');
-  if(!Array.isArray(skills)||!skills.length||skills.some(skill=>!SKILLS.includes(skill)))throw Error('Skill non supportata');
+  if(!Array.isArray(skills)||!skills.length||skills.some(skill=>!SKILLS.includes(skill)&&skill!=='ai-sef-inspect'))throw Error('Skill non supportata');
   if(/["`$\r\n]/.test(RUNTIME_ROOT))throw Error('Il percorso del runtime contiene caratteri non supportati nei comandi delle skill');
   const base=scope==='user'?home:path.resolve(workspace),results=[];
   for(const client of tool==='all'?CLIENTS:[tool])for(const skill of skills){

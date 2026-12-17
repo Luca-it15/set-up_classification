@@ -122,8 +122,8 @@ test('Catalog adoption is explicit and immutable while prior versions remain reg
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(base,'src/evaluator/catalogs/1.0.0.json'))),CATALOG);
   assert.match(fs.readFileSync(path.join(base,'src/evaluator/catalog-registry.js'),'utf8'),/1\.0\.0.*v0/);
 });
-test('Installer source contains exactly the three independently named skills',()=>{
-  const expected=['awdf-assess','awdf-describe','awdf-prompt-evaluate'];
+test('Installer includes three core skills and optional AI-SEF integration',()=>{
+  const expected=['ai-sef-inspect','awdf-assess','awdf-describe','awdf-prompt-evaluate'];
   assert.deepEqual(fs.readdirSync('skills').filter(name=>fs.statSync(path.join('skills',name)).isDirectory()).sort(),expected);
   for(const name of expected){
     const content=fs.readFileSync(path.join('skills',name,'SKILL.md'),'utf8');

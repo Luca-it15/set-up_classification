@@ -83,3 +83,12 @@
 .scan-status { min-height: 24px; margin-top: 10px; font-size: 13px; }
 .description-scan details { margin-top: 10px; font-size: 13px; }
 @media (max-width: 600px) { .description-scan { margin: 0 12px 12px; padding: 14px; } .scan-heading { align-items: stretch; flex-direction: column; } }
+
+.sef-page { overflow-wrap:anywhere; }
+.sef-page section.rule-card, .sef-page details.rule-card[open] { padding:clamp(14px,2vw,24px); }
+.sef-page details.rule-card[open] summary { padding:0 0 12px; }
+.sef-page .rule-card summary { display:list-item; }
+.sef-page h2 { margin:0 0 16px; font-size:18px; }
+.sef-page .rule-card p { line-height:1.55; }
+.sef-page input { max-width:100%; }
+.sef-page .header-actions { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }

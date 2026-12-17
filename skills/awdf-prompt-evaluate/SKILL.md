@@ -9,7 +9,7 @@ Require a validated AWDF 2.0 setup, the prompt to execute, objective/task/path, 
 
 Recorder configuration is a separate explicit setup action: `node scripts/prepare-recorder.mjs <codex|claude_code|github_copilot> <workspace>`. Existing hooks are preserved. Restart/reload the client if required and verify that native events are arriving. If setup is unavailable, state that observation will be partial; never fabricate native events from narrative.
 
-Write a context JSON with `report_id`, `snapshot_id`, `tool_id`, `client_version`, `session_id`, `workspace_root`, `objective`, `task`, `task_path`, `prompt`, and optional `task_kind`. Use actual client metadata, not guessed values. Run `node scripts/prompt-run.mjs begin <workspace>/.awdf-runs ai-setup.json run-context.json`. Keep the returned run ID.
+Write a context JSON with `report_id`, `snapshot_id`, `tool_id`, `client_version`, `session_id`, `workspace_root`, `objective`, `task`, `task_path`, `prompt`, and optional `task_kind`. Use actual client metadata, not guessed values. Run `node scripts/prompt-run.mjs begin <workspace>/.awdf-runs ai-setup.awdf run-context.json`. Keep the returned run ID.
 
 Perform the prompt's task in the current session. Native hooks collect tool calls, results and termination events. To end the task interval before analyzing it, run `node scripts/prompt-run.mjs phase <workspace>/.awdf-runs <run-id> evaluation`. This command is instrumentation, not a task event. Do not include the report-writing tools in task compliance.
 

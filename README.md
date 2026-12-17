@@ -33,15 +33,26 @@ Il collegamento operativo diretto all’indice di una raccolta ne rappresenta an
 
 La mappa mostra le raccolte nella categoria Knowledge base, senza una categoria Documentazione separata. Indici e documenti della raccolta restano nel report e tra i punti di consultazione; non aggiungono elementi alla mappa. Un documento singolo non diventa automaticamente una knowledge base.
 
+## AI-SEF · Setup Review
+
+In Atlas importa il report corrente (.awdf o .json), apri **AI-SEF** e scegli un eventuale report precedente. Controlla differenze e percorsi, poi esporta il JSON o inserisci il Setup ID per scaricare la nota Markdown. La scheda è disponibile nell’app completa. Il visualizzatore HTML autonomo rimane descrittivo.
+
+```powershell
+npm run skill:install -- codex --scope=project --skill=ai-sef-inspect
+npm run ai-sef:inspect -- ai-setup.awdf --previous precedente.awdf
+```
+
+[Guida alla registrazione e ai controlli](docs/AI-SEF.md) · [AI-SEF](https://github.com/Luca-it15/ai-sef)
+
 ## App di riferimento
 
 Le sezioni separano mappa, descrizione, checklist, valutazione, simulazione statica ed esecuzioni osservate. La ricerca si può azzerare con ×; i filtri della mappa restano attivi cambiando sezione. Le liste di istruzioni, criteri e prove mostrano dodici elementi per pagina. Le frecce della tastiera, Home ed End permettono di cambiare sezione.
 
 Le impostazioni si possono chiudere senza salvare: la bozza resta disponibile nella sessione. Il salvataggio controlla i percorsi assoluti e mostra gli errori vicino al campo. Se il caricamento locale fallisce, puoi riprovare o importare un JSON; un’importazione rifiutata conserva il risultato precedente.
 
-## Tre skill
+## Skill di base
 
-Gli installer distribuiscono esclusivamente `awdf-describe`, `awdf-assess` e `awdf-prompt-evaluate`.
+Gli installer distribuiscono per impostazione predefinita `awdf-describe`, `awdf-assess` e `awdf-prompt-evaluate`.
 
 ```powershell
 npm run skill:install:codex -- --scope=user
@@ -53,7 +64,7 @@ npm run skill:install:all -- --scope=project --workspace="D:/progetti/mio-proget
 Per vedere le destinazioni aggiungi `--dry-run`. Le copie installate registrano il percorso assoluto degli script del runtime e funzionano anche da un workspace esterno; mantenere questo checkout e `node_modules` disponibili. Se sposti il runtime, ripeti l’installazione. Una destinazione con skill estranee viene rifiutata prima di copiare qualsiasi file. Le copie gestite dall’installer possono essere aggiornate ripetendo il comando. Dettagli nel [README delle skill](skills/README.md).
 
 - [awdf-describe](skills/awdf-describe/SKILL.md) produce la descrizione AWDF 2.0 e la mappa HTML offline.
-- [awdf-assess](skills/awdf-assess/SKILL.md): raccoglie obiettivo, task, percorso e tool, giudica ogni criterio con citazioni esatte e produce un draft. `node scripts/assess-setup.mjs ai-setup.json draft.json setup-evaluation.json` valida e calcola i risultati. Per più tool produrre file separati.
+- [awdf-assess](skills/awdf-assess/SKILL.md): raccoglie obiettivo, task, percorso e tool, giudica ogni criterio con citazioni esatte e produce un draft. `node scripts/assess-setup.mjs ai-setup.awdf draft.json setup-evaluation.json` valida e calcola i risultati. Per più tool produrre file separati.
 - [awdf-prompt-evaluate](skills/awdf-prompt-evaluate/SKILL.md): esegue il prompt nella sessione corrente, mantenendone i permessi, e documenta gli eventi osservati. Non avvia sessioni AI dall'app.
 
 La descrizione include le definizioni `SKILL.md` presenti nei cataloghi standard autorizzati (`.codex/skills`, `.agents/skills`, `.claude/skills`, `.github/skills`), anche senza riferimenti in `AGENTS.md`. Riconosce sia le home autorizzate `.codex`, `.agents` e `.claude`, sia i cataloghi dei repository figli identificati tramite `.git`. Ogni skill conserva percorso e tool di riferimento; una copia personale e una di progetto restano elementi distinti. La presenza nel catalogo indica disponibilità, non esecuzione. Le skill disabilitate rimangono nell’inventario senza collegamento di disponibilità. Gli script e gli altri file di supporto vengono letti solo se raggiunti da riferimenti operativi; esempi, cache di plugin non collegate e file `SKILL.md` generici non vengono promossi automaticamente. Le cartelle esterne alle radici autorizzate richiedono un’autorizzazione separata nei settings.
