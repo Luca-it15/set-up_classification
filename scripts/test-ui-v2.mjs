@@ -8,6 +8,7 @@ import {createAssessment,setupReference} from '../src/evaluator/assessment.js';
 import {CATALOG} from '../src/evaluator/catalog.js';
 import {createRunReport} from '../src/runtime/report.js';
 import {fixture} from './lib/fixtures-v2.mjs';
+import {watchBrowserErrors} from './lib/watch-browser-errors.mjs';
 import {buildGraphModel,projectGroupEdges} from '../src/utils/graphModel.js';
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.AWDF_NODE_MODULES?path.join(process.env.AWDF_NODE_MODULES,'playwright'):'playwright');
@@ -23,7 +24,7 @@ let browser;
 try{
   try{browser=await chromium.launch({headless:true});}catch{browser=await chromium.launch({headless:true,channel:'msedge'});}
   const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];
-  page.on('pageerror',error=>errors.push(error.message));
+  await watchBrowserErrors(page,errors);
   await page.route('**/api/describe',route=>route.fulfill({json:{status:'idle'}}));
   await page.route('**/api/report',route=>route.fulfill({json:null}));
   await page.route('**/api/settings',route=>route.fulfill({json:settings}));
@@ -188,7 +189,7 @@ try{
     assert.ok(await page.locator('.react-flow__node').count()<=15);
   }
   const recovery=await browser.newPage();
-  recovery.on('pageerror',error=>errors.push(error.message));
+  await watchBrowserErrors(recovery,errors);
   let unavailable=true;
   await recovery.route('**/api/describe',route=>route.fulfill({json:{status:'idle'}}));
   await recovery.route('**/api/report',route=>unavailable?route.fulfill({status:503,json:{error:'Fixture startup failure'}}):route.fulfill({json:null}));

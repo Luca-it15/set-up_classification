@@ -144,7 +144,9 @@ function Atlas({current,palette,history}) {
     const subtitle=item.kind==='group'?t(hints[category]||item.description):isTool?t(item.properties?.detection_basis==='workspace_directory'?'Dedotto dalle cartelle':item.properties?.detection_signals?.length?'Rilevato nel workspace':'Dichiarato nelle impostazioni'):item.path||item.description;
     const status=governance&&info?.status;
     const toolId=isTool?item.properties?.tool_id:null;
-    return {id:item.id,type:'resource',position,data:{
+    // The cards have fixed layout dimensions. Keep React Flow's handle bounds
+    // when hover or selection replaces the controlled node objects.
+    return {id:item.id,type:'resource',position,measured:size,data:{
       label:item.kind==='group'?t(shortLabels[category]||item.name):item.name,count:item.items?.length,category,toolId,isTool,status,
       color:isTool?({codex:'#40d6bc',claude_code:'#f59c79',github_copilot:'#ae9bfc'}[toolId]||palette.centralTool.background):componentColor(item,palette),
       subtitle:status?[states[status][0],changeLabels[info.change]].filter(Boolean).join(' · '):subtitle

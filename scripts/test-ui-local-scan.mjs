@@ -5,6 +5,7 @@ import {createRequire} from 'node:module';
 import {createServer} from 'vite';
 import {DEFAULT_SETTINGS} from '../src/defaultSettings.js';
 import {fixture} from './lib/fixtures-v2.mjs';
+import {watchBrowserErrors} from './lib/watch-browser-errors.mjs';
 import {descriptionSummary} from './lib/describe-workspace.mjs';
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.AWDF_NODE_MODULES?path.join(process.env.AWDF_NODE_MODULES,'playwright'):'playwright');
@@ -18,7 +19,7 @@ try {
   try{browser=await chromium.launch({headless:true});}catch{browser=await chromium.launch({headless:true,channel:'msedge'});}
   // Local scan state machine: explicit launch, refresh recovery, failure and retry.
   const scanPage=await browser.newPage({viewport:{width:1440,height:1000}});
-  scanPage.on('pageerror',error=>errors.push(error.message));
+  await watchBrowserErrors(scanPage,errors);
   const generated=fixture('codex',{}, {name:'Local scan generated'}).report;
   let scanSettings=structuredClone(settings), currentReport=report, job={status:'idle'}, scanRequests=0, finishScan=false, failScan=false, statusUnavailable=false;
   await scanPage.route('**/api/settings',async route=>{
@@ -76,7 +77,7 @@ try {
   assert.equal(scanRequests,3,'State recovery must not launch another scan');
   // A slow startup report must not replace the result discovered through job status.
   const race=await browser.newPage();
-  race.on('pageerror',error=>errors.push(error.message));
+  await watchBrowserErrors(race,errors);
   let reportReads=0, releaseStatus, reportStarted;
   const statusGate=new Promise(resolve=>{releaseStatus=resolve;});
   const firstReportStarted=new Promise(resolve=>{reportStarted=resolve;});
