@@ -27,4 +27,4 @@ Linked directories without a documentary corpus are `linked_resource`, not docum
 
 Behavior documents activate by user/directory scope or explicit path selectors, never by extracted keywords. Same-name skills retain separate source paths plus copy relationships and catalog scope; precedence remains unresolved unless client/task evidence establishes it. `.agents/skills` is shared with Copilot. See [GitHub App configuration](https://docs.github.com/en/copilot/reference/github-copilot-app-reference/repository-configuration) and [shared skill locations](https://docs.github.com/en/copilot/concepts/customizations/agent-skills).
 
-Assessment uses `assessment-context.mjs` to emit validated applicable sources once, excluding the full inventory. It preserves source truncation/unavailability and exact citations; it does not summarize away instruction conditions.
+Assessment uses `assessment-context.mts` to emit validated applicable sources once, excluding the full inventory. It preserves source truncation/unavailability and exact citations; it does not summarize away instruction conditions.

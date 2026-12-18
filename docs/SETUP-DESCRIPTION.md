@@ -10,7 +10,7 @@ README, documentazione, dipendenze, skill, plugin e agenti scollegati non vengon
 
 Le configurazioni espongono le impostazioni dichiarate con valori sensibili oscurati. MCP e integrazioni mantengono lo stato abilitato, disabilitato o incompleto. La cronologia chat è esclusa dalla descrizione statica anche con `include_chat_history` attivo. I componenti manuali restano dichiarazioni dell'utente e non dimostrano collegamenti al tool. File mancanti, ambiguità, cicli e limiti di accesso vengono riportati senza ampliare il perimetro autorizzato.
 
-Per aggiornare soltanto le copie già installate della skill: `node scripts/install-skill.mjs all --existing-only --skill=awdf-describe`. Aggiungere `--scope=project --workspace="percorso assoluto"` per le installazioni del progetto. Il comando non crea nuove installazioni e non aggiorna le altre skill.
+Per aggiornare soltanto le copie già installate della skill: `node scripts/install-skill.mts all --existing-only --skill=awdf-describe`. Aggiungere `--scope=project --workspace="percorso assoluto"` per le installazioni del progetto. Il comando non crea nuove installazioni e non aggiorna le altre skill.
 
 Il validatore CLI e browser è condiviso; la CLI e l'importazione browser verificano anche hash e citazioni. Una descrizione ha `org.awdf.description` versione 2.0.0, snapshot e fonti strutturate. Il task path determina l'applicabilità delle istruzioni. Per cambiare scope rigenerare la descrizione.
 

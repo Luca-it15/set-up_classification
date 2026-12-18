@@ -26,7 +26,7 @@ Settings preserve drafts on failure; native modal owns focus, Escape and restora
 
 Six locales: it/en/es/fr/de/pt. Source paths, evidence and identifiers stay literal. Native events, semantic reviews and inference have visible provenance. Missing evidence is uncertainty, not failure; scores and coverage stay separate. Source and date are visible on imported results.
 
-Verification: npm test, scripts/test-ui-v2.mjs, strict premium audit. Multi-client real runtime verification requires installed clients and authorized hooks; fixture tests are not native execution proofs.
+Verification: npm test, scripts/test-ui-v2.mts, strict premium audit. Multi-client real runtime verification requires installed clients and authorized hooks; fixture tests are not native execution proofs.
 
 Component fills follow the chosen palette with computed contrasting text. Edge hit areas are 40px; a disclosure lists visible connections as keyboard-accessible buttons. Selecting a connection reveals its origin, IDs, source paths, line references, hashes and available excerpts. Tool details list detection signals and distinguish folder inference, file configuration and explicit settings declarations. Dedicated folders identify a candidate setup, never an installed or running client.
 

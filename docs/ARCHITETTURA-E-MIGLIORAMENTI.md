@@ -16,11 +16,11 @@ flowchart TD
   Recorder --> Run[Timeline e confronti con prove native]
 ```
 
-Il coordinatore `scripts/lib/describe-workspace.mjs` gestisce impostazioni, cache di lettura, riconoscimento delle componenti e invocazione delle fasi. La raccolta, il riconoscimento dei profili, l'analisi delle istruzioni, l'assemblaggio e la scrittura sono moduli distinti. `src/evaluator/validate.js` è condiviso da CLI e browser; l'integrità usa snapshot e citazioni.
+Il coordinatore `scripts/lib/describe-workspace.mts` gestisce impostazioni, cache di lettura, riconoscimento delle componenti e invocazione delle fasi. La raccolta, il riconoscimento dei profili, l'analisi delle istruzioni, l'assemblaggio e la scrittura sono moduli distinti. `src/evaluator/validate.ts` è condiviso da CLI e browser; l'integrità usa snapshot e citazioni.
 
-`src/evaluator/assessment.js` valida il giudizio semantico e calcola punteggi ricalcolabili. `catalog-registry.js` conserva versioni immutabili; l'aggiornamento è esplicito. I criteri sono raccomandazioni progettuali derivate da fonti, separati dai requisiti di riconoscimento dei client.
+`src/evaluator/assessment.ts` valida il giudizio semantico e calcola punteggi ricalcolabili. `catalog-registry.ts` conserva versioni immutabili; l'aggiornamento è esplicito. I criteri sono raccomandazioni progettuali derivate da fonti, separati dai requisiti di riconoscimento dei client.
 
-`src/runtime/adapters.js` normalizza hook nativi dei tre client; `scripts/lib/recorder.mjs` isola sessioni, registra eventi separati per evitare collisioni, redige e finalizza. `src/runtime/report.js` confronta le prescrizioni con prove positive e mantiene non verificabili le conclusioni senza evidenza. Le review semantiche sono marcate separatamente dalle prove native. Non raccoglie ragionamenti nascosti né valuta la qualità dell'output.
+`src/runtime/adapters.ts` normalizza hook nativi dei tre client; `scripts/lib/recorder.mts` isola sessioni, registra eventi separati per evitare collisioni, redige e finalizza. `src/runtime/report.ts` confronta le prescrizioni con prove positive e mantiene non verificabili le conclusioni senza evidenza. Le review semantiche sono marcate separatamente dalle prove native. Non raccoglie ragionamenti nascosti né valuta la qualità dell'output.
 
 La mappa usa relazioni con semantica esplicita. Il documento descrittivo non incorpora valutazioni o run: ogni artefatto ha riferimenti report/snapshot/tool/task. L'importazione verifica questi riferimenti prima di cambiare lo stato.
 

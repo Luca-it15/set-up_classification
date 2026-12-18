@@ -10,7 +10,7 @@ npm run setup -- codex --scope=user --skill=awdf-describe
 
 Apri il progetto nel client e chiedi a `$awdf-describe` di descrivere il setup. La skill ti chiede quali cartelle analizzare e include la configurazione personale del client di avvio, se presente. Nella prima cartella scelta troverai `ai-setup.awdf` con i dati validati e `ai-setup.html` con mappa, istruzioni e prove. Apri l’HTML direttamente nel browser, anche offline.
 
-Da terminale usa `node scripts/describe-skill.mjs "<workspace>"`. Puoi aggiungere cartelle con `--folder "<cartella>"` e la configurazione personale con `--host codex`, `--host claude_code` o `--host github_copilot`. Per selezionare un file di impostazioni già inizializzato usa `--settings "<file>"`.
+Da terminale usa `node scripts/describe-skill.mts "<workspace>"`. Puoi aggiungere cartelle con `--folder "<cartella>"` e la configurazione personale con `--host codex`, `--host claude_code` o `--host github_copilot`. Per selezionare un file di impostazioni già inizializzato usa `--settings "<file>"`.
 
 ## Installare il client AI scelto (opzionale)
 
@@ -77,8 +77,8 @@ Doctor controlla Node, dipendenze e `--version` dei client selezionati. Restitui
 
 ```powershell
 npm run workspace:init -- codex "D:/progetti/mio-progetto" "D:/progetti/mio-progetto/ai-setup-settings.json"
-node scripts/describe-skill.mjs "D:/progetti/mio-progetto" --settings "D:/progetti/mio-progetto/ai-setup-settings.json"
-node scripts/validate-awdf.mjs "D:/progetti/mio-progetto/ai-setup.awdf"
+node scripts/describe-skill.mts "D:/progetti/mio-progetto" --settings "D:/progetti/mio-progetto/ai-setup-settings.json"
+node scripts/validate-awdf.mts "D:/progetti/mio-progetto/ai-setup.awdf"
 ```
 
 Sostituisci `codex` con il client da descrivere. `workspace:init` crea il file di impostazioni se il percorso è libero e autorizza solo la cartella indicata. Puoi riusare un file già inizializzato indicandolo con `--settings`.

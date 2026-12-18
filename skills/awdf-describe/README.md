@@ -16,8 +16,8 @@ Apri il progetto nel client e invoca `$awdf-describe`. La skill ti chiede quali 
 Per eseguire lo scanner direttamente oppure usare impostazioni esistenti, dal checkout AWDF:
 
 ```powershell
-node scripts/describe-skill.mjs "D:/progetti/mio-progetto" --folder "D:/progetti/altro" --host codex
-node scripts/describe-skill.mjs "D:/progetti/mio-progetto" --settings "D:/progetti/mio-progetto/ai-setup-settings.json"
+node scripts/describe-skill.mts "D:/progetti/mio-progetto" --folder "D:/progetti/altro" --host codex
+node scripts/describe-skill.mts "D:/progetti/mio-progetto" --settings "D:/progetti/mio-progetto/ai-setup-settings.json"
 ```
 
 Con `--settings` la scansione parte dalle cartelle autorizzate nel file selezionato. Da terminale, `--host` aggiunge la cartella personale e puoi ripetere `--folder` per ogni cartella aggiuntiva. Il checkout AWDF e le dipendenze devono restare disponibili per rigenerare gli output.

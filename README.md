@@ -35,8 +35,8 @@ Scegli **Carica esempio** per esplorare il [report incluso](examples/codex-works
 Sostituisci `/workspace` con il percorso del progetto. La scansione parte dalla cartella indicata. Per usare impostazioni esistenti con uno scope autorizzato aggiungi `--settings "<file>"` al primo comando.
 
 ```sh
-node scripts/describe-skill.mjs "/workspace"
-node scripts/validate-awdf.mjs "/workspace/ai-setup.awdf"
+node scripts/describe-skill.mts "/workspace"
+node scripts/validate-awdf.mts "/workspace/ai-setup.awdf"
 ```
 
 Apri `ai-setup.html` direttamente nel browser. Per conservare la cronologia, archivia una copia del file AWDF prima di ripetere la scansione.
@@ -213,7 +213,7 @@ npm run skill:install:all -- --scope=project --workspace="D:/progetti/mio-proget
 Per vedere le destinazioni aggiungi `--dry-run`. Le copie installate registrano il percorso assoluto degli script del runtime e funzionano anche da un workspace esterno; mantenere questo checkout e `node_modules` disponibili. Se sposti il runtime, ripeti l’installazione. Una destinazione con skill estranee viene rifiutata prima di copiare qualsiasi file. Le copie gestite dall’installer possono essere aggiornate ripetendo il comando. Dettagli nel [README delle skill](skills/README.md).
 
 - [awdf-describe](skills/awdf-describe/SKILL.md) produce la descrizione AWDF 2.0 e la mappa HTML offline.
-- [awdf-assess](skills/awdf-assess/SKILL.md): raccoglie obiettivo, task, percorso e tool, giudica ogni criterio con citazioni esatte e produce un draft. `node scripts/assess-setup.mjs ai-setup.awdf draft.json setup-evaluation.json` valida e calcola i risultati. Per più tool produrre file separati.
+- [awdf-assess](skills/awdf-assess/SKILL.md): raccoglie obiettivo, task, percorso e tool, giudica ogni criterio con citazioni esatte e produce un draft. `node scripts/assess-setup.mts ai-setup.awdf draft.json setup-evaluation.json` valida e calcola i risultati. Per più tool produrre file separati.
 - [awdf-prompt-evaluate](skills/awdf-prompt-evaluate/SKILL.md): esegue il prompt nella sessione corrente, mantenendone i permessi, e documenta gli eventi osservati. Non avvia sessioni AI dall'app.
 
 </details>
@@ -248,7 +248,7 @@ La skill prepara il contesto con session ID e versione reali, avvia `prompt:run 
 
 ### Verifica
 
-`npm test` esegue test del modello, scope, isolamento, hash, citazioni, condizioni, scoring, recorder, concorrenza, interruzioni, redazione, export e server e poi la build. `npm run test:server` verifica separatamente il servizio di `dist`, le API locali, la protezione dei percorsi, la modalità sviluppo e il blocco dell’avvio se la build fallisce. `npm run test:ui` richiede Playwright (`AWDF_NODE_MODULES` può indicare il runtime disponibile) e verifica mappa, ELK, tastiera, importazioni e mobile.
+`npm run typecheck` controlla i sorgenti TypeScript. `npm test` esegue il controllo dei tipi, i test del modello, scope, isolamento, hash, citazioni, condizioni, scoring, recorder, concorrenza, interruzioni, redazione, export e server e poi la build. `npm run test:server` verifica separatamente il servizio di `dist`, le API locali, la protezione dei percorsi, la modalità sviluppo e il blocco dell’avvio se la build fallisce. `npm run test:ui` richiede Playwright (`AWDF_NODE_MODULES` può indicare il runtime disponibile) e verifica mappa, ELK, tastiera, importazioni e mobile.
 
 I test degli adattatori usano fixture dichiarate, non prove di esecuzione reale dei client. La verifica reale richiede ogni client installato e una sessione con hook autorizzati. Nessuna traccia sintetica viene presentata come runtime reale.
 

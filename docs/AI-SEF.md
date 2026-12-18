@@ -5,13 +5,13 @@ Atlas prepara una fonte tecnica per Q1 (accuratezza del manifest) e Q2 (modifich
 ## Prova locale
 
 ```powershell
-node scripts/ai-sef-inspect.mjs examples/codex-workspace.ai-setup.json
+node scripts/ai-sef-inspect.mts examples/codex-workspace.ai-setup.json
 ```
 
 Per una prima osservazione ometti `--previous`. Conserva gli originali AWDF in un archivio autorizzato prima di rigenerarli. Il JSON di ispezione non sostituisce un originale per il confronto successivo. Scegli esplicitamente le versioni della stessa istanza (team, famiglia di task, configurazione e intervallo). Nomi e radici relative uguali possono identificare progetti diversi.
 
 ```powershell
-node scripts/ai-sef-inspect.mjs ai-setup.awdf --previous precedente.awdf --policy regole.json
+node scripts/ai-sef-inspect.mts ai-setup.awdf --previous precedente.awdf --policy regole.json
 ```
 
 Esempio di regole facoltative con percorsi esatti, rispettando maiuscole e separatori del report.
@@ -27,7 +27,7 @@ La presenza di un percorso nell’inventario o nei file acquisiti è un indizio.
 Verifica che il registro possa contenere nomi, percorsi, identificativi e hash. L’ispezione esclude gli estratti delle istruzioni. Per registrare una fonte usa un registro già inizializzato e il Setup ID confermato.
 
 ```powershell
-node scripts/ai-sef-inspect.mjs ai-setup.awdf --previous precedente.awdf --wiki-root ./ai-sef-wiki --setup-id TEAM-BUGFIX
+node scripts/ai-sef-inspect.mts ai-setup.awdf --previous precedente.awdf --wiki-root ./ai-sef-wiki --setup-id TEAM-BUGFIX
 ```
 
 Il comando crea una coppia di file collegati in `raw/sources/` e `wiki/sources/`, senza sovrascrivere fonti esistenti. Il nome include un prefisso del digest SHA-256 del JSON. Lo snapshot è referenziato tramite ID. Il comando non copia il report integrale e non modifica manifest, log, indici o decisioni.
@@ -83,8 +83,8 @@ Nella scheda Organizzazione importa insieme i JSON delle ispezioni con contesto 
 Definisci prima il task, gli input, i criteri di successo e una procedura ripetibile. Lavora sul checkout corrispondente al report e agli output dell'agente. Esegui lo stesso comando di verifica, con gli stessi test e dati, su ogni versione. Cambia identificativo del protocollo quando cambia il contenuto della verifica. Il digest riguarda gli argomenti del comando, non il contenuto dei file. Il comando viene eseguito nella directory corrente con i tuoi permessi. Usa solo eseguibili e argomenti che hai verificato.
 
 ```powershell
-node scripts/ai-sef-benchmark.mjs ai-setup.awdf --context contesto.json --task fix-01 --protocol regressione-v1 --out prova-01.json -- node --test scripts/test-ai-sef.mjs
-node scripts/ai-sef-benchmark.mjs ai-setup.awdf --context contesto.json --task fix-01 --protocol regressione-v1 --run prompt-run.json --out prova-02.json -- node --test scripts/test-ai-sef.mjs
+node scripts/ai-sef-benchmark.mts ai-setup.awdf --context contesto.json --task fix-01 --protocol regressione-v1 --out prova-01.json -- node --test scripts/test-ai-sef.mts
+node scripts/ai-sef-benchmark.mts ai-setup.awdf --context contesto.json --task fix-01 --protocol regressione-v1 --run prompt-run.json --out prova-02.json -- node --test scripts/test-ai-sef.mts
 ```
 
 Il primo comando misura soltanto la verifica locale. Il secondo richiede una run AWDF dello stesso report, conclusa con risultati nativi e un evento terminale. La durata della sessione include il tempo fino alla chiusura. La provenienza nativa è dichiarata nel file, senza autenticazione esterna. Il runner non avvia agenti e non dimostra che l'output esaminato sia stato prodotto dalla run. Usa una nuova run per ogni replica. Le opzioni facoltative --review-minutes, --tokens e --cost-eur raccolgono misure dichiarate prima del separatore --.
@@ -101,7 +101,7 @@ Il runner registra durata e codice di uscita, anche per test falliti. Restituisc
 La cronologia è locale alla mappa e non modifica il report attivo nelle altre sezioni. Aggiungi uno o più AWDF precedenti dalla barra Cronologia. Verifica prima che appartengano allo stesso progetto e contesto. I controlli di integrità e compatibilità seguono le regole del confronto AI-SEF. Per incorporare la cronologia in un nuovo report HTML offline, conserva prima gli originali con nomi distinti e usa una opzione --history per file.
 
 ```powershell
-node scripts/describe-skill.mjs "D:/progetto" --history "D:/archivio/v1.awdf" --history "D:/archivio/v2.awdf"
+node scripts/describe-skill.mts "D:/progetto" --history "D:/archivio/v1.awdf" --history "D:/archivio/v2.awdf"
 ```
 
 L’HTML con cronologia contiene anche i report storici completi, inclusi percorsi ed estratti. Controlla cosa è autorizzato condividere. Il file AWDF corrente resta indipendente. Le versioni aggiunte dal browser non vengono salvate automaticamente.

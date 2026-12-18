@@ -2,7 +2,7 @@
 
 Glossario descrittivo mantenuto per compatibilità. Non costituisce prova di installazione, disponibilità o qualità. Lo scanner usa le colonne `Nome canonico`, `Label`, `Categoria` e `Alias rilevabili`; gli alias devono essere specifici e separati da virgole.
 
-Codex, Claude Code e GitHub Copilot non vengono classificati tramite alias testuali di questa tabella. Sono risolti dal registry deterministico `scripts/lib/ai-tool-rules.mjs`, che distingue firma canonica, compatibilità condivisa, superficie, scope, validità e stato runtime. Questo evita che una semplice menzione o un file condiviso come `AGENTS.md` assegni arbitrariamente un vendor.
+Codex, Claude Code e GitHub Copilot non vengono classificati tramite alias testuali di questa tabella. Sono risolti dal registry deterministico `scripts/lib/ai-tool-rules.mts`, che distingue firma canonica, compatibilità condivisa, superficie, scope, validità e stato runtime. Questo evita che una semplice menzione o un file condiviso come `AGENTS.md` assegni arbitrariamente un vendor.
 
 | Nome canonico | Label | Categoria | Alias rilevabili | Repository | Linguaggio | Licenza | Funzione essenziale |
 |---|---|---|---|---|---|---|---|
