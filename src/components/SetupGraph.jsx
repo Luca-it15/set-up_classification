@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { BaseEdge, ReactFlow, Background, Controls, Handle, Position, MarkerType } from '@xyflow/react';
+import { useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react';
+import { useReactFlow, useStore, BaseEdge, ReactFlow, Background, Controls, Handle, Position, MarkerType } from '@xyflow/react';
 import { siAnthropic, siGithubcopilot } from 'simple-icons';
 import '@xyflow/react/dist/style.css';
 import '../graph.css';
 import '../map-theme.css';
 import { t, getLocale } from '../i18n/index.js';
 import { SearchField, Pagination } from './ContentControls.jsx';
-import { buildGraphModel, projectGroupEdges, toolScope } from '../utils/graphModel.js';
+import { buildGraphModel, mapRelations, mapRoutes, toolScope } from '../utils/graphModel.js';
 import {MapHistory} from './MapHistory.jsx';
 import {graphChanges,states,changeLabels} from '../utils/graphHistory.js';
 import {nodeSize,ecosystem,layered,radialPath} from '../utils/mapLayout.js';
@@ -17,6 +17,7 @@ import { ContractPanel, RelationshipPanel, RELATION_LABELS } from './ContractPan
 
 const PAGE_SIZE = 12;
 const nodeTypes = { resource: ResourceNode };
+const inks={configured:'#6ba5ef',available:'#3fb89f',contractual:'#df9d49',structural:'#9c8bda',observed:'#55bc74'};
 const patterns = { configured: '8 5', available: '2 5', observed: '12 3 2 3', structural: '3 3' };
 function useViewport() {
   const size=()=>window.innerWidth+'x'+window.innerHeight;
@@ -32,7 +33,47 @@ function useViewport() {
   },[]);
   return viewport;
 }
-const edgeTypes={route:({id,data,style,markerEnd})=><BaseEdge id={id} path={data.path} style={style} markerEnd={markerEnd} interactionWidth={24}/>};
+function FitGraph({layoutId,padding}) {
+  const {fitView}=useReactFlow();
+  const width=useStore(s=>s.width),height=useStore(s=>s.height);
+  useEffect(()=>{
+    if(!width||!height)return;
+    const frame=requestAnimationFrame(()=>fitView({padding,minZoom:.22,maxZoom:1.16}));
+    return ()=>cancelAnimationFrame(frame);
+  },[layoutId,width,height,padding,fitView]);
+  return null;
+}
+
+// Retain the last complete drawing until ELK supplies both nodes and routes.
+function Canvas({ready,layoutId,padding,nodes,edges,...props}) {
+  const last=useRef(null);
+  useLayoutEffect(()=>{
+    if(ready)last.current={nodes,edges,layoutId};
+  },[ready,nodes,edges,layoutId]);
+  const view=ready?{nodes,edges,layoutId}:last.current;
+  if(!view)return <p className="atlas-map-state" role="status">{t('Organizzazione dei collegamenti…')}</p>;
+  return <ReactFlow {...props} nodes={view.nodes} edges={view.edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
+    elevateEdgesOnSelect={false} fitView fitViewOptions={{padding,minZoom:.22,maxZoom:1.16}} minZoom={.2} maxZoom={2}
+    nodesConnectable={false} nodesDraggable={false}>
+    <FitGraph layoutId={view.layoutId} padding={padding}/>
+    <Background color="var(--map-dot)" gap={22} size={1}/><Controls showInteractive={false}/>
+  </ReactFlow>;
+}
+function RouteEdge({id,data,style,markerEnd}) {
+  const count=data.members.length;
+  const point=useMemo(()=>{
+    if(count<2)return null;
+    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d',data.path);
+    return path.getPointAtLength(path.getTotalLength()/2);
+  },[count,data.path]);
+  return <BaseEdge id={id} path={data.path} style={style} markerEnd={markerEnd} interactionWidth={14}
+    label={point?String(count):undefined} labelX={point?.x} labelY={point?.y}
+    labelBgPadding={[5,3]} labelBgBorderRadius={6}
+    labelStyle={{fill:'var(--ui-text)',fontSize:12,fontWeight:600,pointerEvents:'none'}}
+    labelBgStyle={{fill:'var(--ui-raised)',stroke:style.stroke,pointerEvents:'none'}}/>;
+}
+const edgeTypes={route:RouteEdge};
 const shortLabels={behavior_contract:'Istruzioni',tool_integrations:'Configurazione',knowledge_bases:'Knowledge base'};
 const hints={behavior_contract:'Regole operative',tool_integrations:'Impostazioni dei client',skills:'Capacità specializzate',knowledge_bases:'Fonti e raccolte'};
 const icons={
@@ -76,7 +117,7 @@ function Atlas({current,palette,history}) {
   const [mode,setMode]=useState('ecosystem'),[timeline,setTimeline]=useState(history.length>0);
   const [collapsed,setCollapsed]=useState(false),[full,setFull]=useState(false);
   const [hover,setHover]=useState(null),[hotEdge,setHotEdge]=useState(null);
-  const [paths,setPaths]=useState(new Map());
+  const [layout,setLayout]=useState(null);
   const expanded=mode!=='ecosystem',governance=mode==='governance';
   const setExpanded=value=>setMode(value?'dependencies':'ecosystem');
   useEffect(()=>{
@@ -85,14 +126,15 @@ function Atlas({current,palette,history}) {
     document.addEventListener('keydown',escape);
     return ()=>document.removeEventListener('keydown',escape);
   },[full]);
-  const model = useMemo(() => buildGraphModel(report), [report]);
+  const [compat,setCompat]=useState(false);
+  const model=useMemo(()=>mapRelations(report,buildGraphModel(report),compat),[report,compat]);
   const detailRef = useRef(null);
   const viewport=useViewport();
   const narrow=parseInt(viewport,10)<680;
   const [query, setQuery] = useState(''), [tool, setTool] = useState('all'), [kind, setKind] = useState('all');
   const [category, setCategory] = useState('all'), [page, setPage] = useState(0);
   const [selected, setSelected] = useState(null), [relation, setRelation] = useState(null), [bundle, setBundle] = useState([]), [bundlePage, setBundlePage] = useState(0);
-  const [focus, setFocus] = useState(false), [positions, setPositions] = useState(new Map()), [layoutError, setLayoutError] = useState(''), [layoutBusy, setLayoutBusy] = useState(false);
+  const [focus,setFocus]=useState(false);
   const scope = useMemo(() => tool === 'all' ? null : toolScope(model, tool), [model, tool]);
   const visible = useMemo(() => model.elements.filter(item => (!scope || scope.visibleIds.has(item.id)) && [item.name, item.description, item.path].join(' ').toLowerCase().includes(query.toLowerCase())), [model, scope, query]);
   const ids = new Set(visible.map(item => item.id));
@@ -105,21 +147,21 @@ function Atlas({current,palette,history}) {
   // A detail page exposes twelve real components. Others remain reachable through search and pages.
   const nodes = expanded ? [...tools, ...pageItems] : [...tools, ...groups];
   const nodeIds = new Set(nodes.map(item => item.id));
-  const edges = expanded ? allRelations.filter(edge => nodeIds.has(edge.source_id) && nodeIds.has(edge.target_id)) : projectGroupEdges(allRelations, model.groupFor, nodeIds);
-  const signature = JSON.stringify({ mode, nodes: nodes.map(item => item.id), edges: edges.map(edge => [edge.id, edge.source_id, edge.target_id]) });
-  useEffect(() => {
-    let active = true;
-    setLayoutError('');
-    if (!expanded) { setPositions(new Map()); setLayoutBusy(false); return () => { active = false; }; }
-    setLayoutBusy(true);
-    layered(nodes,edges,mode==='architecture'?'DOWN':'RIGHT').then(layout=>{
-      if(active){setPositions(layout.positions);setPaths(layout.paths);setLayoutBusy(false);}
-    }).catch(error=>{if(active){setLayoutError(error.message);setLayoutBusy(false);}});
-    return () => { active = false; };
-  }, [signature]);
+  const edges=mapRoutes(allRelations,expanded?new Map():model.groupFor,nodeIds);
+  const signature=JSON.stringify([mode,nodes.map(n=>n.id),edges.map(e=>[e.id,e.source_id,e.target_id])]);
+  const ready=!expanded || layout?.id===signature;
+  const layoutError=expanded && ready && layout?.error;
+  useEffect(()=>{
+    if(!expanded||ready)return;
+    let active=true;
+    layered(nodes,edges,mode==='architecture'?'DOWN':'RIGHT').then(result=>{
+      if(active)setLayout({id:signature,...result});
+    }).catch(error=>{if(active)setLayout({id:signature,error:error.message});});
+    return ()=>{active=false;};
+  },[signature,ready]);
   useEffect(() => { setSelected(null); setRelation(null); setBundle([]); setQuery(''); setTool('all'); setKind('all'); setCategory('all'); setPage(0); setFocus(false); setHover(null); setHotEdge(null); }, [report]);
   const clearSelection = () => { setSelected(null); setRelation(null); setBundle([]); setBundlePage(0); setFocus(false); setHover(null); setHotEdge(null); };
-  const resetFilters = () => { setQuery(''); setTool('all'); setKind('all'); setCategory('all'); setExpanded(false); setPage(0); setFocus(false); clearSelection(); };
+  const resetFilters = () => { setCompat(false); setQuery(''); setTool('all'); setKind('all'); setCategory('all'); setExpanded(false); setPage(0); setFocus(false); clearSelection(); };
   const openCategory = id => { setCategory(id); if(!expanded)setExpanded(true); setPage(0); clearSelection(); };
   const chooseItem = item => { setSelected(item.id); setRelation(null); setBundle([]); };
   const chooseEdge = edge => {
@@ -127,16 +169,18 @@ function Atlas({current,palette,history}) {
     setRelation((edge.members || edge.data?.members || [edge.id])[0]); setSelected(null);
     requestAnimationFrame(() => { detailRef.current?.focus({ preventScroll: true }); detailRef.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' }); });
   };
-  const highlighted=hover||selected;
+  const hot=edges.find(e=>e.id===hotEdge);
+  const highlighted=hot?null:(hover||selected);
   const neighbors=new Set([highlighted]);
   for(const e of edges)if(e.source_id===highlighted||e.target_id===highlighted||hotEdge===e.id){
     neighbors.add(e.source_id);neighbors.add(e.target_id);
   }
-  const dim=hover||hotEdge||(focus&&selected);
+  // Keep the rest of the map steady as the pointer crosses adjacent routes.
+  const dim=focus&&selected;
   const overview=ecosystem(tools,groups,narrow);
   const boxes=new Map();
   const flowNodes=nodes.map(item=>{
-    const position=(expanded?positions:overview).get(item.id)||{x:0,y:0};
+    const position=(expanded?layout?.positions:overview)?.get(item.id)||{x:0,y:0};
     const size=nodeSize(item);
     boxes.set(item.id,{...position,...size});
     const isTool=tools.includes(item),info=analysis.items.get(item.id);
@@ -153,19 +197,16 @@ function Atlas({current,palette,history}) {
     },style:{...size,opacity:dim&&!neighbors.has(item.id) ? .24 : 1},selected:selected===item.id,draggable:false,ariaLabel:item.name};
   });
   const top=52-Math.min(0,...flowNodes.map(n=>n.position.y));
-  const lanes=new Map();
   const flowEdges=edges.map(edge=>{
     const active=hotEdge===edge.id||edge.source_id===highlighted||edge.target_id===highlighted||edge.id===relation||edge.members?.includes(relation);
-    const color=active?'var(--ui-accent)':'var(--map-line)';
-    const key=JSON.stringify([edge.source_id,edge.target_id]);
-    const lane=lanes.get(key)||0;
-    lanes.set(key,lane+1);
-    const path=expanded?paths.get(edge.id):radialPath({...boxes.get(edge.source_id),top},boxes.get(edge.target_id),lane*10);
+    const color=active?'var(--ui-accent)':inks[relationKind(edge)];
+    const path=expanded?layout?.paths?.get(edge.id):radialPath({...boxes.get(edge.source_id),top},boxes.get(edge.target_id),0);
     return {id:edge.id,source:edge.source_id,target:edge.target_id,type:'route',data:{path:path||'M0 0',members:edge.members||[edge.id]},
       style:{stroke:color,strokeWidth:active?3:1.9,opacity:dim&&!active ? .1 : 1,strokeDasharray:patterns[relationKind(edge)]},
-      markerEnd:{type:MarkerType.ArrowClosed,color,width:14,height:14},selected:!!active,
+      markerEnd:{type:MarkerType.ArrowClosed,color,width:14,height:14},selected:false,
       ariaLabel:t(RELATION_LABELS[relationKind(edge)])+': '+nodes.find(n=>n.id===edge.source_id)?.name+' → '+(nodes.find(n=>n.id===edge.target_id)?.name||edge.target_id)};
   });
+  const nodeNames=new Map(nodes.map(item=>[item.id,shortLabels[item.category]||item.name]));
   const detail = model.byId.get(selected), group = groups.find(item => item.id === selected);
   const related = detail ? allRelations.filter(edge => edge.source_id === detail.id || edge.target_id === detail.id) : [];
   return <section className={'atlas'+(full?' map-full':'')+(collapsed?' map-collapsed':'')} data-report-id={report.metadata.report_id}>
@@ -184,6 +225,7 @@ function Atlas({current,palette,history}) {
       <SearchField id="map-search" label={t('Cerca elementi')} placeholder={t('Nome, percorso o istruzione')} value={query} onChange={value=>{setQuery(value);setPage(0);clearSelection();}}/>
       <label htmlFor="map-tool">{t('Tool AI')}</label><select id="map-tool" value={tool} onChange={event => { setTool(event.target.value); setPage(0); clearSelection(); }}><option value="all">{t('Tutti')}</option>{model.tools.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
       <label htmlFor="map-kind">{t('Relazioni')}</label><select id="map-kind" value={kind} onChange={event => { setKind(event.target.value); clearSelection(); }}><option value="all">{t('Tutte')}</option>{Object.entries(RELATION_LABELS).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}</select>
+      {model.conditional.length>0&&<label className="map-compat"><input type="checkbox" checked={compat} onChange={e=>{setCompat(e.target.checked);setPage(0);clearSelection();}}/> {t('Compatibilità condizionali')} ({model.conditional.length})</label>}
       <div className="atlas-section-label">{t('Categorie')}<button onClick={resetFilters}>{t('Reset')}</button></div>
       <div className="atlas-category-list"><button aria-pressed={category === 'all'} onClick={() => { setCategory('all'); setPage(0); clearSelection(); }}>{t('Tutti gli elementi')}<b>{visible.length.toLocaleString()}</b></button>{groups.map(group => <button key={group.id} aria-pressed={category === group.id} onClick={() => openCategory(group.id)}><span>{t(shortLabels[group.category]||group.name)}</span><b>{group.items.length.toLocaleString()}</b></button>)}</div>
       <div className="atlas-section-label">{t('Elementi')}<span>{matching.length ? `${page * PAGE_SIZE + 1}–${Math.min((page + 1) * PAGE_SIZE, matching.length)} / ${matching.length}` : '0'}</span></div>
@@ -199,12 +241,16 @@ function Atlas({current,palette,history}) {
         <button aria-pressed={focus} disabled={!selected} onClick={()=>setFocus(!focus)}>{t('Focus collegamenti')}</button>
         <button onClick={()=>{setExpanded(!expanded);clearSelection();}}>{expanded?t('Panoramica'):t('Espandi elementi')}</button>
       </header>
-      <section className="awdf-flow-panel" aria-label={t('Collegamenti del setup')}>
-        {hotEdge&&<span className="map-edge-hint">{t(RELATION_LABELS[relationKind(edges.find(e=>e.id===hotEdge)||{})])}</span>}
-        {layoutBusy ? <p className="atlas-map-state" role="status">{t('Organizzazione dei collegamenti…')}</p> : layoutError ? <p className="atlas-map-state" role="alert">{t('Layout non disponibile')}: {layoutError}</p> : <ReactFlow colorMode={palette.mode} key={signature+viewport+collapsed+full+timeline} edgeTypes={edgeTypes} onNodeMouseEnter={(_,n)=>setHover(n.id)} onNodeMouseLeave={()=>setHover(null)} onEdgeMouseEnter={(_,e)=>setHotEdge(e.id)} onEdgeMouseLeave={()=>setHotEdge(null)} onPaneClick={clearSelection} nodes={flowNodes} edges={flowEdges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: expanded||narrow ? .09 : .18, minZoom: 0.22, maxZoom: 1.16 }} minZoom={0.2} maxZoom={2} nodesConnectable={false} nodesDraggable={false} onNodeClick={(_, node) => { setSelected(node.id); setRelation(null); setBundle([]); }} onEdgeClick={(_, edge) => chooseEdge(edge)}><Background color="var(--map-dot)" gap={22} size={1}/><Controls showInteractive={false}/></ReactFlow>}
+      <section className="awdf-flow-panel" aria-busy={!ready} aria-label={t('Collegamenti del setup')}>
+        {hot&&<span className="map-edge-hint">{nodeNames.get(hot.source_id)} → {nodeNames.get(hot.target_id)} · {hot.kinds.map(k=>t(RELATION_LABELS[k])).join(' · ')} ({hot.members.length})</span>}
+        {layoutError?<p className="atlas-map-state" role="alert">{t('Layout non disponibile')}: {layoutError}</p>:
+          <Canvas colorMode={palette.mode} ready={ready} layoutId={signature} padding={expanded||narrow ? .09 : .18}
+            nodes={flowNodes} edges={flowEdges} onNodeMouseEnter={(_,n)=>setHover(n.id)} onNodeMouseLeave={()=>setHover(null)}
+            onEdgeMouseEnter={(_,e)=>setHotEdge(e.id)} onEdgeMouseLeave={()=>setHotEdge(null)}
+            onPaneClick={clearSelection} onNodeClick={(_,node)=>chooseItem(node)} onEdgeClick={(_,edge)=>chooseEdge(edge)}/>}
       </section>
-      <footer className="atlas-map-legend">{Object.entries(RELATION_LABELS).map(([value, label]) => <span key={value}><i className={value}/>{t(label)}</span>)}<p>{expanded ? `${pageItems.length} / ${matching.length} ${t('elementi')} · ${edges.length} ${t('collegamenti visibili')}` : `${edges.length} ${t('collegamenti tra gruppi')}`} · {t('Trascina per spostarti · rotella per lo zoom')}</p></footer>
-      <details className="atlas-visible-connections"><summary>{t('Collegamenti mostrati')} · {edges.length}</summary><div>{edges.map(edge => <button key={edge.id} onClick={() => chooseEdge(edge)}><strong>{nodes.find(node => node.id === edge.source_id)?.name} → {nodes.find(node => node.id === edge.target_id)?.name}</strong><span>{t(RELATION_LABELS[relationKind(edge)])} · {edge.members?.length || 1} · {t('Mostra origine')}</span></button>)}</div></details>
+      <footer className="atlas-map-legend">{Object.entries(RELATION_LABELS).map(([value, label]) => <span key={value}><i className={value} style={{color:inks[value]}}/>{t(label)}</span>)}<p>{expanded ? `${pageItems.length} / ${matching.length} ${t('elementi')} · ${edges.length} ${t('collegamenti visibili')}` : `${edges.length} ${t('collegamenti tra gruppi')}`} · {t('Trascina per spostarti · rotella per lo zoom')}</p></footer>
+      <details className="atlas-visible-connections"><summary>{t('Collegamenti mostrati')} · {edges.length}</summary><div>{edges.map(edge => <button key={edge.id} onClick={() => chooseEdge(edge)}><strong>{nodeNames.get(edge.source_id)} → {nodeNames.get(edge.target_id)}</strong><span>{edge.kinds.map(k=>t(RELATION_LABELS[k])).join(' · ')} · {edge.members.length} · {t('Mostra origine')}</span></button>)}</div></details>
     </div><aside ref={detailRef} tabIndex={-1} className="atlas-detail" aria-label={t('Dettagli')}>
       <p className="eyebrow">{t('DETTAGLI E PROVE')}</p>
       {bundle.length ? <><h2>{t('Collegamenti del gruppo')}</h2><p>{bundle.length} {t('relazioni originali, ognuna con le proprie prove.')}</p><div className="atlas-relation-list">{bundle.slice(bundlePage * PAGE_SIZE, (bundlePage + 1) * PAGE_SIZE).map(id => { const edge = relationsById.get(id); return edge && <button key={id} aria-pressed={relation === id} onClick={() => setRelation(id)}><small>{t(RELATION_LABELS[relationKind(edge)])}</small><strong>{model.byId.get(edge.source_id)?.name} → {model.byId.get(edge.target_id)?.name}</strong></button>; })}</div><Pagination page={bundlePage} total={bundle.length} onChange={setBundlePage}/><RelationshipPanel report={{ ...report, relationships: allRelations }} relationshipId={relation}/></> : group ? <><h2>{t(group.name)}</h2><p>{t(group.description)}</p><p className="atlas-detail-count"><b>{group.items.length.toLocaleString()}</b> {t('elementi')}</p><button className="atlas-explore" onClick={() => openCategory(group.id)}>{t('Esplora categoria')} →</button></> : detail ? <><h2>{detail.name}</h2>{governance&&analysis.items.has(detail.id)&&<p>{states[analysis.items.get(detail.id).status][0]} · {analysis.items.get(detail.id).reason||'Nessuna decisione esplicita'}</p>}<p>{detail.description}</p>{detail.path && <code className="atlas-path">{detail.path}</code>}<ToolOrigins item={detail} report={report}/><ContractPanel report={report} targetId={detail.id}/><RelationshipPanel report={{ ...report, relationships: related }} targetId={detail.id}/></> : <><h2>{t('Da dove vuoi partire?')}</h2><ol className="atlas-reading-guide"><li><b>{t('Scegli il tool')}</b><span>{t('Filtra le capacità collegate al tuo assistente.')}</span></li><li><b>{t('Apri una categoria')}</b><span>{t('Skills, regole, plugin e server restano separati.')}</span></li><li><b>{t('Leggi le prove')}</b><span>{t('Seleziona un elemento o una linea per risalire alla fonte.')}</span></li></ol><p className="atlas-guidance">{t('Disponibile non significa eseguito. La mappa descrive il setup; le esecuzioni osservate hanno una vista dedicata.')}</p></>}

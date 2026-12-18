@@ -12,7 +12,12 @@ const {chromium}=require(process.env.AWDF_NODE_MODULES?path.join(process.env.AWD
 const base=path.resolve('.tmp-evidence-checks/ui');fs.mkdirSync(base,{recursive:true});
 const report=JSON.parse(fs.readFileSync('examples/codex-workspace.ai-setup.json'));
 const settings=structuredClone(DEFAULT_SETTINGS);settings.initialized=true;settings.workspace.folders=[process.cwd()];
-const server=await createServer({server:{host:'127.0.0.1',port:4321,strictPort:true}});await server.listen();
+// Generated HTML reports are test artifacts. Do not scan them or reload the app when they change.
+const server=await createServer({
+  optimizeDeps:{entries:['index.html']},
+  server:{host:'127.0.0.1',port:4321,strictPort:true,watch:{ignored:['**/.tmp-evidence-checks/**']}}
+});
+await server.listen();
 let browser;
 const errors=[];
 try {

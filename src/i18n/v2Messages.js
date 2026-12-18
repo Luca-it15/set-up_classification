@@ -1,4 +1,7 @@
 export const v2Messages = Object.fromEntries(`
+Compatibilità condizionali|Conditional compatibility|Compatibilidad condicional|Compatibilité conditionnelle|Bedingte Kompatibilität|Compatibilidade condicional
+Client interessato|Affected client|Cliente afectado|Client concerné|Betroffener Client|Cliente afetado
+Dipende dalla modalità del client. Applicazione al task non confermata.|Depends on the client mode. Applicability to the task is unconfirmed.|Depende del modo del cliente. Aplicación a la tarea sin confirmar.|Dépend du mode du client. Application à la tâche non confirmée.|Hängt vom Clientmodus ab. Anwendung auf die Aufgabe unbestätigt.|Depende do modo do cliente. Aplicação à tarefa não confirmada.
 Descrizione|Description|Descripción|Description|Beschreibung|Descrição
 Checklist statica|Static checklist|Lista estática|Checklist statique|Statische Checkliste|Lista estática
 Valutazione|Assessment|Evaluación|Évaluation|Bewertung|Avaliação

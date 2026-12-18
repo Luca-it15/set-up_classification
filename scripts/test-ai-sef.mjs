@@ -1,3 +1,4 @@
+import {buildGraphModel,mapRelations,mapRoutes} from '../src/utils/graphModel.js';
 import {orderedHistory,graphChanges,checkReview} from '../src/utils/graphHistory.js';
 import {dashboard,summarize} from '../src/evaluator/governance.js';
 import {createRunReport} from '../src/runtime/report.js';
@@ -30,6 +31,21 @@ test('Copilot and its instruction document retain distinct roles at the same pat
   assert.deepEqual(manifest.filter(r=>r.path===file).map(r=>r.kind+':'+r.field).sort(),
     ['document:instructions','tool:channels']);
   assert.equal(manifest.filter(r=>r.field==='channels').length,3);
+  const original=structuredClone(report.relationships);
+  const graph=buildGraphModel(report);
+  const view=mapRelations(report,graph);
+  const doc=path=>view.components.find(c=>c.kind==='document'&&c.path===path).id;
+  const tool=id=>view.tools.find(c=>c.properties.tool_id===id).id;
+  const routes=mapRoutes([...view.relations,...view.referenceRelations],new Map(),new Set(view.byId.keys()));
+  const link=(a,b)=>routes.find(r=>r.source_id===a&&r.target_id===b);
+  assert.ok(link(tool('codex'),doc('AGENTS.md')));
+  assert.ok(link(tool('github_copilot'),doc(file)));
+  assert.equal(link(tool('codex'),doc(file)),undefined);
+  const indirect=link(doc('AGENTS.md'),doc(file));
+  assert.ok(indirect.members.some(id=>original.some(e=>e.id===id&&e.properties?.contract_id)));
+  assert.ok(view.conditional.length);
+  assert.ok(mapRelations(report,graph,true).relations.some(e=>e.properties.conditional));
+  assert.deepEqual(report.relationships,original);
 });
 
 test('Manifest, controls and no implicit baseline',()=>{

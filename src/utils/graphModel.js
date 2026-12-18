@@ -76,6 +76,39 @@ export function buildGraphModel(report) {
   return { elements: [...groups.values()].flatMap(group => group.items), components, byId, contracts, byContract, relations, availableRelations, referenceRelations, instructionReferences, referencedIds, tools, linkedIds, groups:[...groups.values()], groupFor };
 }
 
+// Project instructions through the document that actually contains the directive.
+// Keep report IDs and the original consumer for the evidence panel and tool filters.
+export function mapRelations(report, model, includeConditional=false) {
+  const {instruction_sources:sources}=report.extensions['org.awdf.description'];
+  const applicable=new Map(sources.map(source=>[source.path,source.applicable_tool_ids]));
+  const documents=new Map(model.components.filter(c=>c.kind==='document').map(c=>[c.path,c]));
+  const conditional=[];
+  function project(edge) {
+    const source=model.byId.get(edge.source_id), target=model.byId.get(edge.target_id);
+    const tool=source?.properties?.tool_id;
+    if(!tool || source.kind!=='tool')return edge;
+    if(edge.type==='configured_by' && target.kind==='document' && applicable.has(target.path)){
+      const bindings=target.properties?.recognizedBy || [];
+      const own=target.properties?.attributionMode==='exclusive' &&
+        bindings.some(b=>b.tool===tool && b.validity?.applicability!=='not_applicable');
+      if(!own && !applicable.get(target.path).includes(tool)){
+        conditional.push(edge);
+        if(!includeConditional)return null;
+        return {...edge,properties:{...edge.properties,conditional:true}};
+      }
+    }
+    const record=model.byContract.get(edge.properties?.contract_id);
+    const path=record?.source_path || edge.properties?.instruction_path;
+    const origin=documents.get(path);
+    if(!origin || target.id===origin.id || !['contractual','structural'].includes(relationKind(edge)))return edge;
+    return {...edge,source_id:origin.id,properties:{...edge.properties,
+      instruction_path:path,line:record?.line??edge.properties?.line,consumer_id:source.id}};
+  }
+  const relations=model.relations.map(project).filter(Boolean);
+  const referenceRelations=model.referenceRelations.map(project).filter(Boolean);
+  return {...model,relations,referenceRelations,conditional};
+}
+
 // Follow only evidenced, usable links from one AI tool. Parent containers preserve
 // navigation; they do not make unrelated siblings part of the selected tool.
 export function toolScope(model, toolId) {
@@ -91,6 +124,7 @@ export function toolScope(model, toolId) {
   while (changed) {
     changed = false;
     for (const edge of operational) {
+      if (edge.properties?.consumer_id && edge.properties.consumer_id!==toolId) continue;
       if (!connectedIds.has(edge.source_id) || (toolIds.has(edge.target_id) && edge.target_id !== toolId)) continue;
       if (!connectedIds.has(edge.target_id)) { connectedIds.add(edge.target_id); changed = true; }
     }
@@ -113,6 +147,7 @@ export function toolScope(model, toolId) {
   }
   const relations = [...model.relations, ...model.availableRelations, ...model.referenceRelations]
     .filter(edge => visibleIds.has(edge.source_id) && visibleIds.has(edge.target_id)
+      && (!edge.properties?.consumer_id || edge.properties.consumer_id===toolId)
       && (!toolIds.has(edge.source_id) || edge.source_id === toolId)
       && (!toolIds.has(edge.target_id) || edge.target_id === toolId));
   return { connectedIds, referencedIds, visibleIds, relations };
@@ -163,4 +198,23 @@ export function projectGroupEdges(relations, groupFor, shownIds) {
     bundles.get(key).members.push(edge.id);
   }
   return [...bundles.values()];
+}
+
+// Draw a route once, even when the same directive supplies several kinds
+// of evidence. A kind filter is applied before this projection.
+export function mapRoutes(relations,groupFor,shownIds) {
+  const priority=['observed','contractual','configured','available','structural'];
+  const routes=new Map();
+  for(const edge of projectGroupEdges(relations,groupFor,shownIds)){
+    const key=JSON.stringify([edge.source_id,edge.target_id]);
+    const route=routes.get(key);
+    if(!route){
+      routes.set(key,{...edge,kinds:[relationKind(edge)]});
+      continue;
+    }
+    const kinds=[...route.kinds,relationKind(edge)].sort((a,b)=>priority.indexOf(a)-priority.indexOf(b));
+    const first=kinds[0]===relationKind(edge)?edge:route;
+    routes.set(key,{...first,kinds,members:[...route.members,...edge.members]});
+  }
+  return [...routes.values()];
 }

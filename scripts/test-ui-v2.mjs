@@ -19,7 +19,12 @@ const context={...setupReference(report),tool_id:'codex',objective:'Document arc
 const source=report.extensions['org.awdf.description'].instruction_sources.find(source=>source.applicable_tool_ids.includes('codex'));
 const assessment=createAssessment(report,{...context,outcomes:CATALOG.criteria.map(rule=>({criterion_id:rule.id,status:'evaluated',score:75,rationale:'Fixture judgment',evidence:[source.blocks[0].evidence]}))});
 const run=createRunReport(report,{...context,run_id:'ui-fixture',session_id:'ui',client_version:'fixture-only',prompt:'Read handbook',started_at:new Date().toISOString()},[]);
-const server=await createServer({server:{host:'127.0.0.1',port:4317,strictPort:true}});await server.listen();
+// Generated HTML reports are test artifacts. Do not scan them or reload the app when they change.
+const server=await createServer({
+  optimizeDeps:{entries:['index.html']},
+  server:{host:'127.0.0.1',port:4317,strictPort:true,watch:{ignored:['**/.tmp-evidence-checks/**']}}
+});
+await server.listen();
 let browser;
 try{
   try{browser=await chromium.launch({headless:true});}catch{browser=await chromium.launch({headless:true,channel:'msedge'});}
@@ -35,6 +40,11 @@ try{
   await page.getByRole('button',{name:'Carica esempio',exact:true}).click();
   await page.locator('.react-flow__node').first().waitFor();
   assert.ok(await page.locator('.react-flow__node').count()>1);
+  const canvas=await page.locator('.react-flow').elementHandle();
+  const originalSize=page.viewportSize();
+  await page.setViewportSize({width:640,height:800});
+  await page.waitForFunction(()=>window.innerWidth===640);
+  await page.setViewportSize(originalSize);
   await page.getByRole('button',{name:'Schermo intero',exact:true}).click();
   await page.getByRole('button',{name:'Nascondi filtri'}).click();
   assert.equal(await page.locator('#map-search').isVisible(),false);
@@ -43,7 +53,8 @@ try{
   await page.getByRole('button',{name:'Schermo intero',exact:true}).waitFor();
   for(const name of ['Architettura','Dipendenze','Governance','Ecosistema']) {
     await page.getByRole('button',{name,exact:true}).click();
-    await page.waitForFunction(()=>document.querySelector('.react-flow__edge-path')?.getTotalLength()>0);
+    await page.waitForFunction(()=>document.querySelector('.awdf-flow-panel[aria-busy=false] .react-flow__edge-path')?.getTotalLength()>0);
+    assert.ok(await canvas.evaluate(el=>el.isConnected),'Keep the canvas mounted across resize and view changes');
   }
   const awdf={name:'setup.awdf',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(report))};
   await page.locator('input[type=file]').first().setInputFiles(awdf);

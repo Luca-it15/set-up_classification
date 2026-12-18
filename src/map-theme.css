@@ -94,3 +94,7 @@ body:has(.map-full) { overflow:hidden; }
 
 .app .atlas .react-flow__background { background-color:var(--map-field); }
 .map-edge-hint { position:absolute; top:12px; left:50%; transform:translateX(-50%); pointer-events:none; z-index:6; background:var(--ui-raised); color:var(--ui-text); border:1px solid var(--ui-border); padding:5px 12px; border-radius:16px; font-size:12px; }
+.awdf-flow-panel[aria-busy=true] .react-flow { pointer-events:none; }
+.map-compat { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--ui-text); cursor:pointer; }
+.map-compat input { width:auto; accent-color:var(--ui-accent); }
+.map-edge-hint { width:max-content; max-width:94%; overflow-wrap:anywhere; text-align:center; }
