@@ -1,3 +1,5 @@
+<p align="center"><strong>Italiano</strong> &nbsp;·&nbsp; <a href="README.en.md" lang="en">English</a></p>
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/atlas-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/atlas-light.svg">
