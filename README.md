@@ -1,29 +1,101 @@
-# AI Setup Classifier · AWDF 2.0
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/atlas-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/atlas-light.svg">
+  <img src="docs/assets/atlas-light.svg" alt="AI Setup Classifier · AWDF 2.0. Codex e Claude Code raggiungono lo stesso manuale attraverso le rispettive istruzioni." width="1200">
+</picture>
 
-La skill `awdf-describe` descrive il setup AI di un workspace e genera due file nella cartella del progetto.
+<p align="center">
+  <a href="#primi-passi"><strong>Prova&nbsp;Atlas</strong></a> &nbsp; / &nbsp;
+  <a href="#esplorare-la-mappa"><strong>Esplora&nbsp;la&nbsp;mappa</strong></a> &nbsp; / &nbsp;
+  <a href="#installare-la-skill"><strong>Installa&nbsp;la&nbsp;skill</strong></a> &nbsp; / &nbsp;
+  <a href="#ai-sef"><strong>Confronta&nbsp;versioni</strong></a>
+</p>
 
-```text
-awdf-describe
-├── ai-setup.awdf   → descrizione AWDF 2.0 validata
-└── ai-setup.html   → mappa interattiva, istruzioni e prove
+**AI Setup Classifier** mostra quali file configurano Codex, Claude Code e GitHub Copilot, quali skill sono disponibili e dove le istruzioni rimandano alla documentazione del progetto. In **Atlas** puoi selezionare una freccia e risalire al file che la giustifica.
+
+## Primi passi
+
+Usa **Node.js 22 dalla versione 22.20 oppure Node.js 24 o superiore**, con npm. Dal terminale, nella cartella del classificatore, avvia l’app locale.
+
+```sh
+npm ci
+npm start
 ```
 
-## Installare e usare la skill
+Scegli **Carica esempio** per esplorare il [report incluso](examples/codex-workspace.ai-setup.json) prima di analizzare un tuo progetto.
 
-Dal checkout AWDF, con Node.js 22.20+ della serie 22 oppure Node.js 24+ e npm:
+<details>
+<summary><strong>Preferisci il terminale? Genera la mappa offline</strong></summary>
 
-```powershell
-npm run setup -- codex --scope=user --skill=awdf-describe
-```
-
-Apri il progetto in Codex e chiedi a `$awdf-describe` di descrivere il setup. La skill ti chiede quali cartelle analizzare e aggiunge `~/.codex`. In Claude Code aggiunge `~/.claude`, in GitHub Copilot CLI `~/.copilot`. I due file vengono salvati nella prima cartella scelta. Apri `ai-setup.html` direttamente nel browser, anche offline.
+Sostituisci `/workspace` con il percorso del progetto. La scansione parte dalla cartella indicata. Per usare impostazioni esistenti con uno scope autorizzato aggiungi `--settings "<file>"` al primo comando.
 
 ```sh
 node scripts/describe-skill.mjs "/workspace"
 node scripts/validate-awdf.mjs "/workspace/ai-setup.awdf"
 ```
 
-La scansione parte dalla cartella indicata. Per usare impostazioni esistenti con uno scope autorizzato aggiungi `--settings "<file>"`. Gli snapshot contengono estratti redatti, citazioni e hash. La cronologia delle chat è esclusa. [Dettagli della skill](skills/awdf-describe/README.md) · [Guida di installazione](docs/INSTALLATION.md)
+Apri `ai-setup.html` direttamente nel browser. Per conservare la cronologia, archivia una copia del file AWDF prima di ripetere la scansione.
+
+</details>
+
+| File generato | Come usarlo |
+|:--|:--|
+| `ai-setup.html` | Apri la mappa interattiva offline e consulta istruzioni e prove. |
+| `ai-setup.awdf` | Importa la descrizione validata AWDF 2.0 in Atlas e confrontala con una versione precedente. |
+
+> [!NOTE]
+> Gli snapshot includono estratti con dati oscurati, citazioni e hash. La cronologia delle chat è esclusa. Prima di condividere un report controlla anche il testo libero, che può contenere percorsi locali.
+
+## Esplorare la mappa
+
+**Un esempio dal progetto dimostrativo `spedizioni`.** Perché la mappa collega Codex alle istruzioni di Copilot? La vista **Dipendenze** mostra da dove arriva la richiesta. Apri l’immagine per ingrandirla.
+
+[![Vista Dipendenze della demo spedizioni. Codex punta ad AGENTS.md, che rimanda a copilot-instructions.md. GitHub Copilot punta direttamente al proprio file.](docs/screenshots/atlas-dipendenze.png)](docs/screenshots/atlas-dipendenze.png)
+
+<details>
+<summary><strong>Segui il percorso da Codex a copilot-instructions.md</strong></summary>
+
+1. Nella demo segui la freccia blu da **Codex** ad `AGENTS.md`.
+2. Segui la freccia arancione fino a `.github/copilot-instructions.md`. In `AGENTS.md` la riga 7 chiede esplicitamente di leggere quel file.
+3. Confronta il percorso con quello di **GitHub Copilot**, collegato direttamente al proprio file di configurazione.
+
+La mappa distingue la configurazione dalla lettura prescritta. Per verificare se il client ha effettivamente aperto il file servono [eventi osservati](#recorder).
+
+</details>
+
+<details>
+<summary><strong>Apri la panoramica Ecosistema della stessa demo</strong></summary>
+
+[![Vista Ecosistema con tre client AI e quattro categorie di risorse. Le linee raggruppate riportano il numero di relazioni.](docs/screenshots/atlas-ecosistema.png)](docs/screenshots/atlas-ecosistema.png)
+
+</details>
+
+| Vista | Domanda a cui risponde |
+|:--|:--|
+| **Ecosistema** | Quali client e categorie di risorse ci sono nel progetto? |
+| **Architettura** | Come si distribuiscono file, skill e raccolte tra i client? |
+| **Dipendenze** | Quale istruzione collega due elementi? |
+| **Governance** | Cosa è cambiato rispetto allo snapshot precedente? |
+
+<details>
+<summary><strong>Come leggere frecce, numeri e filtri</strong></summary>
+
+Il numero su una freccia indica quante relazioni sono raggruppate. Selezionala per leggere le singole prove. Attiva **Compatibilità condizionali** per includere i legami che dipendono dalla modalità del client.
+
+Le viste Ecosistema, Architettura, Dipendenze e Governance sono disponibili nell’app e nel report HTML offline. Puoi comprimere i filtri, espandere la mappa a schermo intero e scorrere gli snapshot. [Guida a cronologia e decisioni AI-SEF](docs/AI-SEF.md#esplorare-le-versioni-sulla-mappa).
+
+La panoramica radiale mostra tool e categorie con conteggi. Seleziona una categoria nella barra laterale (oppure un nodo e **Esplora categoria**) per aprire gli elementi. La vista di dettaglio mostra 12 elementi per pagina: ricerca e frecce permettono di raggiungere tutto il catalogo senza sovraccaricare il grafico. **Focus collegamenti** evidenzia il vicinato dell’elemento selezionato. Selezionando una linea raggruppata puoi consultare tutte le relazioni originali e le loro prove. La legenda distingue configurazione, disponibilità, prescrizione, osservazione e struttura.
+
+Le interazioni sono implementate con React Flow 12.8.6 ed ELK 0.10.0; Simple Icons 16.28.0 identifica Anthropic e GitHub Copilot. I colori delle categorie distinguono icone, bordi e conteggi su superfici neutre. I collegamenti hanno tratti più spessi e un’area cliccabile ampia. **Collegamenti mostrati** elenca anche pulsanti accessibili da tastiera: la selezione apre origine, identificatore, fonte, citazioni e hash disponibili. HTML e PNG continuano a esportare il setup completo, indipendentemente dalla pagina della mappa.
+
+</details>
+
+<details>
+<summary><strong>Come vengono riconosciuti client, skill e knowledge base</strong></summary>
+
+Il riconoscimento dei tool considera file/configurazioni e cartelle dedicate `.codex`, `.claude`, `.copilot`, anche vuote, esclusivamente nelle radici autorizzate. Un generico `.github` o `.agents` non identifica un client. I dettagli mostrano i percorsi che motivano il riconoscimento: cartella presente, configurazione e dichiarazione manuale rimangono distinte da installazione ed esecuzione. Le cartelle temporanee `.tmp-evidence-checks` sono escluse per evitare di classificare i setup generati dai test. Dopo un aggiornamento dello scanner rigenera `ai-setup.json` con `npm run describe:setup`.
+
+La descrizione include le definizioni `SKILL.md` presenti nei cataloghi standard autorizzati (`.codex/skills`, `.agents/skills`, `.claude/skills`, `.github/skills`), anche senza riferimenti in `AGENTS.md`. Riconosce sia le home autorizzate `.codex`, `.agents` e `.claude`, sia i cataloghi dei repository figli identificati tramite `.git`. Ogni skill conserva percorso e tool di riferimento; una copia personale e una di progetto restano elementi distinti. La presenza nel catalogo indica disponibilità, non esecuzione. Le skill disabilitate rimangono nell’inventario senza collegamento di disponibilità. Gli script e gli altri file di supporto vengono letti solo se raggiunti da riferimenti operativi; esempi, cache di plugin non collegate e file `SKILL.md` generici non vengono promossi automaticamente. Le cartelle esterne alle radici autorizzate richiedono un’autorizzazione separata nei settings.
 
 Le raccolte documentali consultate tramite istruzioni applicabili vengono rappresentate come knowledge base, con percorso, fonte della prescrizione e collegamento al client. Il report conserva i punti di consultazione raggiunti (indice, `AGENTS_WIKI.md`, routing dei topic) e il relativo meccanismo. Riconosce anche i link nelle tabelle `Trigger / Required context` e i percorsi Markdown con spazi codificati come `%20`. Una cartella chiamata `wiki` senza riferimenti operativi non basta; una consultazione facoltativa non diventa obbligatoria. Le wiki remote, ad esempio in Teams, richiedono un modello di connessione distinto e non vengono interrogate dallo scanner statico. Per applicare queste regole a un report già esportato occorre rigenerarlo dalle radici autorizzate.
 
@@ -33,7 +105,76 @@ Il collegamento operativo diretto all’indice di una raccolta ne rappresenta an
 
 La mappa mostra le raccolte nella categoria Knowledge base, senza una categoria Documentazione separata. Indici e documenti della raccolta restano nel report e tra i punti di consultazione; non aggiungono elementi alla mappa. Un documento singolo non diventa automaticamente una knowledge base.
 
-## AI-SEF · Setup Review
+</details>
+
+## Installare la skill
+
+Scegli il client per installare solo [awdf-describe](skills/awdf-describe/README.md). Il comando di setup prepara anche le dipendenze. I due file vengono salvati nella prima cartella scelta.
+
+<details>
+<summary><strong>Codex</strong></summary>
+
+Dalla cartella del classificatore, installa la skill per il tuo utente.
+
+```sh
+npm run setup -- codex --scope=user --skill=awdf-describe
+```
+
+Riapri Codex nel progetto da analizzare. Chiedi di usare `awdf-describe` e scegli le cartelle. La skill include anche `~/.codex` se presente.
+
+</details>
+
+<details>
+<summary><strong>Claude Code</strong></summary>
+
+Dalla cartella del classificatore, installa la skill per il tuo utente.
+
+```sh
+npm run setup -- claude_code --scope=user --skill=awdf-describe
+```
+
+Riapri Claude Code nel progetto da analizzare. Chiedi di usare `awdf-describe` e scegli le cartelle. La skill include anche `~/.claude` se presente.
+
+</details>
+
+<details>
+<summary><strong>GitHub Copilot CLI</strong></summary>
+
+Dalla cartella del classificatore, installa la skill per il tuo utente.
+
+```sh
+npm run setup -- github_copilot --scope=user --skill=awdf-describe
+```
+
+Riapri GitHub Copilot CLI nel progetto da analizzare. Chiedi di usare `awdf-describe` e scegli le cartelle. La skill include anche `~/.copilot` se presente.
+
+</details>
+
+**Prompt da provare**
+
+```text
+Usa awdf-describe per descrivere il setup AI di questo progetto.
+Mostrami quali istruzioni sono condivise tra i client e da quali file provengono.
+```
+
+[Guida di installazione](docs/INSTALLATION.md) · [Tutte le skill](skills/README.md)
+
+## AI-SEF
+
+Con [AI-SEF](https://github.com/Luca-it15/ai-sef) puoi passare dalla mappa di un singolo progetto alla revisione delle modifiche di un team.
+
+1. **Confronta** due snapshot della stessa istanza nella scheda **AI-SEF** dell’app completa.
+2. **Classifica** le modifiche sulle dieci dimensioni AI-SEF con il [contesto del team](docs/AI-SEF.md#materialità-e-dashboard).
+3. **Verifica** i risultati nella scheda **Organizzazione** importando ispezioni e [benchmark di efficacia](docs/AI-SEF.md#misurare-lefficacia).
+
+Per provare una prima ispezione sul report incluso, esegui questo comando dopo `npm ci`.
+
+```sh
+npm run ai-sef:inspect -- examples/codex-workspace.ai-setup.json
+```
+
+<details>
+<summary><strong>Installa ai-sef-inspect ed esporta una Setup Review</strong></summary>
 
 In Atlas importa il report corrente (.awdf o .json), apri **AI-SEF** e scegli un eventuale report precedente. Controlla differenze e percorsi, poi esporta il JSON o inserisci il Setup ID per scaricare la nota Markdown. La scheda è disponibile nell’app completa. Il visualizzatore HTML autonomo rimane descrittivo.
 
@@ -46,13 +187,12 @@ Usa il modello di contesto per classificare le modifiche sulle dieci dimensioni 
 
 [Guida alla registrazione, alla dashboard e ai benchmark](docs/AI-SEF.md) · [AI-SEF](https://github.com/Luca-it15/ai-sef)
 
-## App di riferimento
+</details>
 
-Le sezioni separano mappa, descrizione, checklist, valutazione, simulazione statica ed esecuzioni osservate. La ricerca si può azzerare con ×; i filtri della mappa restano attivi cambiando sezione. Le liste di istruzioni, criteri e prove mostrano dodici elementi per pagina. Le frecce della tastiera, Home ed End permettono di cambiare sezione.
+## Guida tecnica
 
-Le impostazioni si possono chiudere senza salvare: la bozza resta disponibile nella sessione. Il salvataggio controlla i percorsi assoluti e mostra gli errori vicino al campo. Se il caricamento locale fallisce, puoi riprovare o importare un JSON; un’importazione rifiutata conserva il risultato precedente.
-
-## Skill di base
+<details>
+<summary><strong>Skill di base · installazione e utilizzo</strong></summary>
 
 Gli installer distribuiscono per impostazione predefinita `awdf-describe`, `awdf-assess` e `awdf-prompt-evaluate`.
 
@@ -69,27 +209,37 @@ Per vedere le destinazioni aggiungi `--dry-run`. Le copie installate registrano 
 - [awdf-assess](skills/awdf-assess/SKILL.md): raccoglie obiettivo, task, percorso e tool, giudica ogni criterio con citazioni esatte e produce un draft. `node scripts/assess-setup.mjs ai-setup.awdf draft.json setup-evaluation.json` valida e calcola i risultati. Per più tool produrre file separati.
 - [awdf-prompt-evaluate](skills/awdf-prompt-evaluate/SKILL.md): esegue il prompt nella sessione corrente, mantenendone i permessi, e documenta gli eventi osservati. Non avvia sessioni AI dall'app.
 
-La descrizione include le definizioni `SKILL.md` presenti nei cataloghi standard autorizzati (`.codex/skills`, `.agents/skills`, `.claude/skills`, `.github/skills`), anche senza riferimenti in `AGENTS.md`. Riconosce sia le home autorizzate `.codex`, `.agents` e `.claude`, sia i cataloghi dei repository figli identificati tramite `.git`. Ogni skill conserva percorso e tool di riferimento; una copia personale e una di progetto restano elementi distinti. La presenza nel catalogo indica disponibilità, non esecuzione. Le skill disabilitate rimangono nell’inventario senza collegamento di disponibilità. Gli script e gli altri file di supporto vengono letti solo se raggiunti da riferimenti operativi; esempi, cache di plugin non collegate e file `SKILL.md` generici non vengono promossi automaticamente. Le cartelle esterne alle radici autorizzate richiedono un’autorizzazione separata nei settings.
+</details>
 
-## Valutazione
+<details>
+<summary><strong>App di riferimento · tastiera, impostazioni ed export</strong></summary>
 
-Quattro dimensioni: chiarezza, coerenza, applicabilità e verificabilità. Livelli ammessi 0/25/50/75/100, medie aritmetiche con pesi uguali. Gli sconosciuti diminuiscono la copertura; non sono voti zero. Il totale richiede copertura almeno 70% e un criterio valutato in ogni dimensione. Un giudizio basso richiede un consiglio e un criterio di completamento verificabile.
+Le sezioni separano mappa, descrizione, checklist, valutazione, simulazione statica ed esecuzioni osservate. La ricerca si può azzerare con ×; i filtri della mappa restano attivi cambiando sezione. Le liste di istruzioni, criteri e prove mostrano dodici elementi per pagina. Le frecce della tastiera, Home ed End permettono di cambiare sezione.
 
-Il catalogo distingue raccomandazioni del progetto e requisiti dei client, con fonti ufficiali OpenAI, Anthropic, GitHub e fonti community separate. Non è una certificazione dei fornitori. `npm run catalog:candidate -- candidato.json` esporta una versione da revisionare. Dopo la revisione delle fonti, impostare una nuova versione e `update_status: sources_reviewed`, quindi `npm run catalog:adopt -- candidato.json`. Le versioni salvate sono immutabili; l'app conserva e ricalcola le valutazioni delle versioni precedenti.
-
-## Recorder
-
-Preparazione separata: `npm run recorder:prepare -- codex /workspace` (oppure `claude_code`, `github_copilot`). Mantiene gli hook preesistenti e crea backup quando modifica la configurazione. Riavviare il client e verificare supporto, trust ed eventi reali. Non cambia le permission policy.
-
-La skill prepara il contesto con session ID e versione reali, avvia `prompt:run begin`, esegue il task e passa alla fase `evaluation`. Stop/agentStop finalizza dopo la risposta. Una finalizzazione manuale senza evento terminale produce stato parziale. L'assenza di eventi non dimostra violazioni; una lettura osservata non prova uso corretto del contenuto. Le review semantiche richiedono citazioni ed eventi positivi. Non viene assegnato un voto all'output.
-
-## Interfaccia ed export
+Le impostazioni si possono chiudere senza salvare: la bozza resta disponibile nella sessione. Il salvataggio controlla i percorsi assoluti e mostra gli errori vicino al campo. Se il caricamento locale fallisce, puoi riprovare o importare un JSON; un’importazione rifiutata conserva il risultato precedente.
 
 Panoramica radiale con tool principale al centro, espansione dei dettagli con ELK, ricerca, filtri, tastiera, palette e pannello prove. Le relazioni distinguono structural/configured/available/contractual/observed e conservano gli ID originali anche nei gruppi. Importare descrizioni, valutazioni ed esecuzioni dallo stesso pulsante; associazioni con report, snapshot, tool o task incompatibili vengono rifiutate senza sostituire il risultato accettato.
 
 HTML offline e PNG includono il registro completo. I percorsi strutturati sono opt-in; il testo libero può contenere percorsi. Esportazioni troppo grandi falliscono esplicitamente. La simulazione statica rimane distinta dalle esecuzioni osservate. L’app avvia solo la scansione locale esplicita; non avvia sessioni AI.
 
-## Verifica
+</details>
+
+<details>
+<summary><strong>Valutazione · criteri, punteggi e copertura</strong></summary>
+
+Quattro dimensioni: chiarezza, coerenza, applicabilità e verificabilità. Livelli ammessi 0/25/50/75/100, medie aritmetiche con pesi uguali. Gli sconosciuti diminuiscono la copertura; non sono voti zero. Il totale richiede copertura almeno 70% e un criterio valutato in ogni dimensione. Un giudizio basso richiede un consiglio e un criterio di completamento verificabile.
+
+Il catalogo distingue raccomandazioni del progetto e requisiti dei client, con fonti ufficiali OpenAI, Anthropic, GitHub e fonti community separate. Non è una certificazione dei fornitori. `npm run catalog:candidate -- candidato.json` esporta una versione da revisionare. Dopo la revisione delle fonti, impostare una nuova versione e `update_status: sources_reviewed`, quindi `npm run catalog:adopt -- candidato.json`. Le versioni salvate sono immutabili; l'app conserva e ricalcola le valutazioni delle versioni precedenti.
+
+</details>
+
+### Recorder
+
+Preparazione separata: `npm run recorder:prepare -- codex /workspace` (oppure `claude_code`, `github_copilot`). Mantiene gli hook preesistenti e crea backup quando modifica la configurazione. Riavviare il client e verificare supporto, trust ed eventi reali. Non cambia le permission policy.
+
+La skill prepara il contesto con session ID e versione reali, avvia `prompt:run begin`, esegue il task e passa alla fase `evaluation`. Stop/agentStop finalizza dopo la risposta. Una finalizzazione manuale senza evento terminale produce stato parziale. L'assenza di eventi non dimostra violazioni; una lettura osservata non prova uso corretto del contenuto. Le review semantiche richiedono citazioni ed eventi positivi. Non viene assegnato un voto all'output.
+
+### Verifica
 
 `npm test` esegue test del modello, scope, isolamento, hash, citazioni, condizioni, scoring, recorder, concorrenza, interruzioni, redazione, export e server e poi la build. `npm run test:server` verifica separatamente il servizio di `dist`, le API locali, la protezione dei percorsi, la modalità sviluppo e il blocco dell’avvio se la build fallisce. `npm run test:ui` richiede Playwright (`AWDF_NODE_MODULES` può indicare il runtime disponibile) e verifica mappa, ELK, tastiera, importazioni e mobile.
 
@@ -99,12 +249,4 @@ AWDF 1.x e report storici vengono rifiutati: rigenerare con `awdf-describe`. Non
 
 Riferimenti: [formato](specification/AWDF-SPECIFICATION.md), [architettura](docs/ARCHITETTURA-E-MIGLIORAMENTI.md), [regole dei tool](specification/AI-TOOL-RULES.md).
 
-## Esplorare la mappa
-
-Le viste Ecosistema, Architettura, Dipendenze e Governance sono disponibili nell’app e nel report HTML offline. Puoi comprimere i filtri, espandere la mappa a schermo intero e scorrere gli snapshot. [Guida a cronologia e decisioni AI-SEF](docs/AI-SEF.md#esplorare-le-versioni-sulla-mappa).
-
-La panoramica radiale mostra tool e categorie con conteggi. Seleziona una categoria nella barra laterale (oppure un nodo e **Esplora categoria**) per aprire gli elementi. La vista di dettaglio mostra 12 elementi per pagina: ricerca e frecce permettono di raggiungere tutto il catalogo senza sovraccaricare il grafico. **Focus collegamenti** evidenzia il vicinato dell’elemento selezionato. Selezionando una linea raggruppata puoi consultare tutte le relazioni originali e le loro prove. La legenda distingue configurazione, disponibilità, prescrizione, osservazione e struttura.
-
-Le interazioni sono implementate con React Flow 12.8.6 ed ELK 0.10.0; Simple Icons 16.28.0 identifica Anthropic e GitHub Copilot. I colori delle categorie distinguono icone, bordi e conteggi su superfici neutre. I collegamenti hanno tratti più spessi e un’area cliccabile ampia. **Collegamenti mostrati** elenca anche pulsanti accessibili da tastiera: la selezione apre origine, identificatore, fonte, citazioni e hash disponibili. HTML e PNG continuano a esportare il setup completo, indipendentemente dalla pagina della mappa.
-
-Il riconoscimento dei tool considera file/configurazioni e cartelle dedicate `.codex`, `.claude`, `.copilot`, anche vuote, esclusivamente nelle radici autorizzate. Un generico `.github` o `.agents` non identifica un client. I dettagli mostrano i percorsi che motivano il riconoscimento: cartella presente, configurazione e dichiarazione manuale rimangono distinte da installazione ed esecuzione. Le cartelle temporanee `.tmp-evidence-checks` sono escluse per evitare di classificare i setup generati dai test. Dopo un aggiornamento dello scanner rigenera `ai-setup.json` con `npm run describe:setup`.
+[↑ Torna ai primi passi](#primi-passi) · [Licenza MIT](LICENSE)

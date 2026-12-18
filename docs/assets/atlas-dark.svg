@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="390" viewBox="0 0 1200 390" role="img" aria-labelledby="title desc">
+  <title id="title">AI Setup Classifier · AWDF 2.0</title>
+  <desc id="desc">Esempio di mappa. Codex usa AGENTS.md, Claude Code usa CLAUDE.md. Entrambi i documenti rimandano al manuale del progetto.</desc>
+  <defs>
+    <pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.5" fill="#203849"/></pattern>
+  </defs>
+  <style>
+    .flow { stroke-dasharray: 8 6; animation: route 14s linear infinite }
+    @keyframes route { to { stroke-dashoffset: -140 } }
+    @media (prefers-reduced-motion: reduce) { .flow { animation: none } }
+  </style>
+  <rect width="1200" height="390" rx="22" fill="#091824"/>
+  <rect x="545" y="12" width="642" height="366" rx="20" fill="url(#grid)"/>
+  <text x="54" y="63" fill="#55dfc2" font-family="Consolas, Menlo, monospace" font-size="18" font-weight="600">AWDF  2.0    /    ATLAS</text>
+  <text x="50" y="150" fill="#f1f8ff" font-family="Arial, Helvetica, sans-serif" font-size="77" font-weight="600">AI Setup</text>
+  <text x="50" y="229" fill="#f1f8ff" font-family="Arial, Helvetica, sans-serif" font-size="77" font-weight="600">Classifier</text>
+  <text x="54" y="291" fill="#acc3d4" font-family="Arial, Helvetica, sans-serif" font-size="26" font-weight="400">Segui le istruzioni dal client</text>
+  <text x="54" y="326" fill="#acc3d4" font-family="Arial, Helvetica, sans-serif" font-size="26" font-weight="400">fino alla fonte.</text>
+  <rect x="580" y="55" width="194" height="60" rx="14" fill="#102637" stroke="#55dfc2" stroke-opacity=".65"/>
+  <circle cx="602" cy="85" r="5" fill="#55dfc2"/>
+  <text x="619" y="92" fill="#f1f8ff" font-family="Consolas, Menlo, monospace" font-size="20" font-weight="600">Codex</text>
+  <rect x="580" y="275" width="194" height="60" rx="14" fill="#102637" stroke="#79caff" stroke-opacity=".65"/>
+  <circle cx="602" cy="305" r="5" fill="#79caff"/>
+  <text x="619" y="312" fill="#f1f8ff" font-family="Consolas, Menlo, monospace" font-size="20" font-weight="600">Claude Code</text>
+  <rect x="938" y="55" width="190" height="60" rx="14" fill="#102637" stroke="#55dfc2" stroke-opacity=".65"/>
+  <circle cx="960" cy="85" r="5" fill="#55dfc2"/>
+  <text x="977" y="92" fill="#f1f8ff" font-family="Consolas, Menlo, monospace" font-size="20" font-weight="600">AGENTS.md</text>
+  <rect x="938" y="275" width="190" height="60" rx="14" fill="#102637" stroke="#79caff" stroke-opacity=".65"/>
+  <circle cx="960" cy="305" r="5" fill="#79caff"/>
+  <text x="977" y="312" fill="#f1f8ff" font-family="Consolas, Menlo, monospace" font-size="20" font-weight="600">CLAUDE.md</text>
+  <rect x="752" y="165" width="184" height="60" rx="14" fill="#102637" stroke="#ffc673" stroke-opacity=".65"/>
+  <circle cx="774" cy="195" r="5" fill="#ffc673"/>
+  <text x="791" y="202" fill="#f1f8ff" font-family="Consolas, Menlo, monospace" font-size="20" font-weight="600">handbook/</text>
+  <path d="M774 85H930" fill="none" stroke="#55dfc2" stroke-width="2.5" class="flow"/>
+  <path d="M928 79l10 6-10 6z" fill="#55dfc2"/>
+  <path d="M774 305H930" fill="none" stroke="#79caff" stroke-width="2.5" class="flow"/>
+  <path d="M928 299l10 6-10 6z" fill="#79caff"/>
+  <path d="M1033 115V175Q1033 195 1013 195H944" fill="none" stroke="#ffc673" stroke-width="2.5" class="flow"/>
+  <path d="M946 189l-10 6 10 6z" fill="#ffc673"/>
+  <path d="M1033 275V215Q1033 195 1013 195" stroke="#ffc673" stroke-width="2.5" fill="none" class="flow"/>
+  <text x="580" y="201" fill="#ffc673" font-family="Consolas, Menlo, monospace" font-size="16" font-weight="600">LETTURA</text>
+  <path d="M672 195H735" stroke="#ffc673" stroke-width="1.5"/>
+</svg>
