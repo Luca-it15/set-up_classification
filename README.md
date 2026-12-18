@@ -6,6 +6,7 @@
 
 <p align="center">
   <a href="https://rawcdn.githack.com/Luca-it15/set-up_classification/b56d2dff5cbd3b230a913f9ec0a384a551d1c29b/docs/demo/spedizioni.html"><strong>Apri&nbsp;la&nbsp;demo ↗</strong></a> &nbsp; / &nbsp;
+  <a href="#cosè-awdf"><strong>Cos’è&nbsp;AWDF</strong></a> &nbsp; / &nbsp;
   <a href="#primi-passi"><strong>Avvio&nbsp;locale</strong></a> &nbsp; / &nbsp;
   <a href="#esplorare-la-mappa"><strong>Esplora&nbsp;la&nbsp;mappa</strong></a> &nbsp; / &nbsp;
   <a href="#installare-la-skill"><strong>Installa&nbsp;la&nbsp;skill</strong></a> &nbsp; / &nbsp;
@@ -17,6 +18,16 @@
 > **[Esplora la demo interattiva di `spedizioni` ↗](https://rawcdn.githack.com/Luca-it15/set-up_classification/b56d2dff5cbd3b230a913f9ec0a384a551d1c29b/docs/demo/spedizioni.html)** · [Scarica la demo offline](https://github.com/Luca-it15/set-up_classification/raw/refs/heads/develop/docs/demo/spedizioni.zip) (ZIP, 702 kB)
 >
 > Prova le quattro viste e confronta tre versioni del progetto di esempio, senza installare nulla. Se raw.githack.com mostra una schermata di conferma, seleziona **Open the page**. Per usare la copia offline, estrai lo ZIP e apri `spedizioni.html` nel browser.
+
+## Cos’è AWDF
+
+**AWDF** (*AI Workspace Description Format*) è il formato JSON versionato con cui AI Setup Classifier descrive il setup AI di un progetto. Un file `ai-setup.awdf` registra quali cartelle sono state analizzate, quali componenti sono state rilevate (client, istruzioni, skill e risorse) e quali relazioni le collegano. Le prove disponibili, come percorsi, righe e hash, permettono di risalire alle fonti. Il documento indica anche i limiti della scansione.
+
+Per esempio, se `AGENTS.md` chiede di consultare `docs/guida.md`, il report può registrare quel collegamento e la riga che lo giustifica. Per sapere se il client ha consultato la guida durante un task, servono [eventi osservati](#recorder). Valutazioni ed esecuzioni hanno file separati, collegati alla versione del setup che descrivono.
+
+Puoi importare il file AWDF in Atlas per esplorare il setup o confrontare due versioni. Il file `ai-setup.html` è la mappa interattiva che puoi aprire offline nel browser.
+
+[Esempio di report](examples/minimal.ai-setup.json) · [Specifica AWDF 2.0](specification/AWDF-SPECIFICATION.md) · [Schema JSON](schemas/awdf.schema.json)
 
 ## Primi passi
 
