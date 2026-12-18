@@ -1,3 +1,4 @@
+import {orderedHistory,graphChanges,checkReview} from '../src/utils/graphHistory.js';
 import {dashboard,summarize} from '../src/evaluator/governance.js';
 import {createRunReport} from '../src/runtime/report.js';
 import {setupReference} from '../src/evaluator/assessment.js';
@@ -132,4 +133,26 @@ test('Real exit codes, agent evidence checks and comparable series only',()=>{
   assert.equal(observed.p.status,0,observed.p.stderr);
   assert.equal(observed.s.task_ms,1000);
   assert.throws(()=>dashboard([observed.s,{...observed.s,id:'other'}]));
+});
+
+test('Graph history is scoped, ordered and respects explicit review provenance',()=>{
+  const past=structuredClone(current);
+  past.metadata.report_id='earlier';
+  past.metadata.created_at='2025-01-01T00:00:00Z';
+  const skill=past.components.find(c=>c.kind==='skill');
+  past.components=past.components.filter(c=>c!==skill);
+  assert.deepEqual(orderedHistory(current,[past]),[past,current]);
+  assert.throws(()=>orderedHistory(current,[current]));
+  assert.throws(()=>orderedHistory(past,[current]));
+  assert.throws(()=>orderedHistory(current,[{...past,workspace:{name:'unrelated'}}]));
+  const analysis=graphChanges(current,past);
+  assert.equal(analysis.items.get(skill.id).change,'added');
+  assert.equal(analysis.items.get(skill.id).status,'changed');
+  const review={format:'atlas-review',report_id:current.metadata.report_id,
+    snapshot_id:current.extensions['org.awdf.description'].snapshot.id,
+    decisions:[{id:skill.id,status:'confirmed',reason:'Explicit review'}]};
+  assert.equal(graphChanges(current,past,checkReview(current,review)).items.get(skill.id).status,'confirmed');
+  assert.throws(()=>checkReview(current,{...review,snapshot_id:'wrong'}));
+  const inspection=inspectSetup(current,null,{forbidden:[skill.path]});
+  assert.equal(graphChanges(current,null,checkReview(current,inspection)).items.get(skill.id).status,'changed');
 });

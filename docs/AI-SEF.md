@@ -90,3 +90,31 @@ node scripts/ai-sef-benchmark.mjs ai-setup.awdf --context contesto.json --task f
 Il primo comando misura soltanto la verifica locale. Il secondo richiede una run AWDF dello stesso report, conclusa con risultati nativi e un evento terminale. La durata della sessione include il tempo fino alla chiusura. La provenienza nativa è dichiarata nel file, senza autenticazione esterna. Il runner non avvia agenti e non dimostra che l'output esaminato sia stato prodotto dalla run. Usa una nuova run per ogni replica. Le opzioni facoltative --review-minutes, --tokens e --cost-eur raccolgono misure dichiarate prima del separatore --.
 
 Il runner registra durata e codice di uscita, anche per test falliti. Restituisce 0 per verifica superata, 1 per verifica fallita, 2 per errore operativo. Interruzioni, errori di avvio e timeout non sono prove valide. Assegna un file nuovo a ogni prova. La dashboard separa modalità, team, setup, attività, task, protocollo, tool, comando e hash del prompt. Confronta versioni e snapshot con la prima serie osservata per data della prova. Esamina denominatori, differenze di ambiente e composizione del campione prima di attribuire miglioramenti al setup.
+
+## Esplorare le versioni sulla mappa
+
+- **Ecosistema** raggruppa le risorse intorno ai client. Apri una categoria per raggiungere le singole componenti.
+- **Architettura** dispone le componenti per livelli, dall’alto verso il basso.
+- **Dipendenze** mostra le relazioni da sinistra a destra. Passa sui nodi per evidenziare i vicini, oppure seleziona un nodo e attiva Focus collegamenti. Le linee e l’elenco Collegamenti mostrati aprono le prove.
+- **Governance** confronta lo snapshot selezionato con il precedente. Gli indicatori si riferiscono agli elementi visibili. Apri l’elenco delle differenze per vedere anche le rimozioni. Un cambiamento di permessi suggerisce un riesame. Una modifica o un percorso segnalato richiedono verifica.
+
+La cronologia è locale alla mappa e non modifica il report attivo nelle altre sezioni. Aggiungi uno o più AWDF precedenti dalla barra Cronologia. Verifica prima che appartengano allo stesso progetto e contesto. I controlli di integrità e compatibilità seguono le regole del confronto AI-SEF. Per incorporare la cronologia in un nuovo report HTML offline, conserva prima gli originali con nomi distinti e usa una opzione --history per file.
+
+```powershell
+node scripts/describe-skill.mjs "D:/progetto" --history "D:/archivio/v1.awdf" --history "D:/archivio/v2.awdf"
+```
+
+L’HTML con cronologia contiene anche i report storici completi, inclusi percorsi ed estratti. Controlla cosa è autorizzato condividere. Il file AWDF corrente resta indipendente. Le versioni aggiunte dal browser non vengono salvate automaticamente.
+
+In Governance usa **+ Review AI-SEF** per caricare il JSON di ispezione dello snapshot selezionato oppure un file di decisioni esplicite nel formato locale seguente. La nuova review sostituisce la precedente per quella versione. Le decisioni hanno priorità sui suggerimenti automatici. Usa fonti affidabili, perché le decisioni non sono firmate. Sostituisci gli identificativi con quelli del report, dello snapshot e della componente.
+
+```json
+{
+  "format":"atlas-review",
+  "report_id":"ID_REPORT",
+  "snapshot_id":"ID_SNAPSHOT",
+  "decisions":[{"id":"ID_COMPONENTE","status":"reference","reason":"Configurazione di riferimento approvata dal team"}]
+}
+```
+
+Gli stati supportati sono confirmed, reference, changed, risk, violation e unknown. Conferma, riferimento e violazione richiedono sempre una decisione esplicita con motivazione. I controlli automatici non attestano la conformità di una configurazione.

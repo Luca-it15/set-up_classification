@@ -1,3 +1,5 @@
+import {validateAwdfDocument} from './validate-awdf.mjs';
+import {orderedHistory} from '../src/utils/graphHistory.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -36,9 +38,9 @@ async function buildViewer() {
   return { script: script.code.replace(/<\/script/gi, '<\\/script'), css: stylesheet.source };
 }
 
-function renderHtml(report, viewer, { script, css }) {
+function renderHtml(report, viewer, { script, css }, history) {
   // The scanned sources are data. Escaping all "<" keeps even closing tags in the JSON block.
-  const data = JSON.stringify({ report, viewer }).replaceAll('<', '\\u003c');
+  const data = JSON.stringify({ report, viewer, history }).replaceAll('<', '\\u003c');
   return `<!doctype html>
 <html lang="it">
 <head>
@@ -64,6 +66,7 @@ try {
       settings: { type: 'string' },
       tool: { type: 'string' },
       host: { type: 'string' },
+      history: { type:'string', multiple:true },
       folder: { type: 'string', multiple: true }
     }
   });
@@ -97,6 +100,12 @@ try {
     settingsOverride.workspace.folders = [workspace];
     settingsOverride.workspace.reference_tool = values.tool ?? 'auto';
   }
+  const history=(values.history||[]).map(file=>{
+    const report=JSON.parse(fs.readFileSync(file,'utf8'));
+    const errors=validateAwdfDocument(report);
+    if(errors.length)throw Error(errors.join('\n'));
+    return report;
+  });
   const assets = await buildViewer();
   describeWorkspace([workspace, output, settingsPath, '--summary'], {
     settingsOverride,
@@ -105,7 +114,7 @@ try {
     companionOutput,
     publish: (report, filename, settings) => writeDescription(report, filename, {
       filename: companionOutput,
-      render: () => renderHtml(report, settings.viewer, assets)
+      render: () => renderHtml(report, settings.viewer, assets, orderedHistory(report,history).slice(0,-1))
     })
   });
 } catch (error) {

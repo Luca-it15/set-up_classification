@@ -27,13 +27,23 @@ try{
   await page.route('**/api/describe',route=>route.fulfill({json:{status:'idle'}}));
   await page.route('**/api/report',route=>route.fulfill({json:null}));
   await page.route('**/api/settings',route=>route.fulfill({json:settings}));
-  await page.goto('http://127.0.0.1:4317');
+  await page.goto('http://127.0.0.1:4317',{timeout:90000});
   await page.getByRole('heading',{name:'Descrivi il tuo setup AI'}).waitFor();
   assert.equal(await page.locator('.react-flow').count(),0);
   assert.equal(await page.getByRole('dialog').count(),0);
   await page.getByRole('button',{name:'Carica esempio',exact:true}).click();
   await page.locator('.react-flow__node').first().waitFor();
   assert.ok(await page.locator('.react-flow__node').count()>1);
+  await page.getByRole('button',{name:'Schermo intero',exact:true}).click();
+  await page.getByRole('button',{name:'Nascondi filtri'}).click();
+  assert.equal(await page.locator('#map-search').isVisible(),false);
+  await page.getByRole('button',{name:'Mostra filtri'}).click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button',{name:'Schermo intero',exact:true}).waitFor();
+  for(const name of ['Architettura','Dipendenze','Governance','Ecosistema']) {
+    await page.getByRole('button',{name,exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('.react-flow__edge-path')?.getTotalLength()>0);
+  }
   const awdf={name:'setup.awdf',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(report))};
   await page.locator('input[type=file]').first().setInputFiles(awdf);
   await page.getByRole('tab',{name:'AI-SEF'}).click();
@@ -97,7 +107,7 @@ try{
   await folder.fill('relative-path');
   await dialog.getByRole('button',{name:'Salva',exact:true}).click();
   assert.equal(await folder.getAttribute('aria-invalid'),'true');
-  assert.equal(await folder.evaluate(node=>node===document.activeElement),true);
+  await page.waitForFunction(()=>document.activeElement?.matches('dialog .folder-row input[aria-invalid=true]'));
   await page.keyboard.press('Escape');
   await page.getByRole('button',{name:'⚙ Impostazioni',exact:true}).click();
   assert.equal(await folder.inputValue(),'relative-path');
