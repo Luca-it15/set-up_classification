@@ -5,13 +5,18 @@
 </picture>
 
 <p align="center">
-  <a href="#primi-passi"><strong>Prova&nbsp;Atlas</strong></a> &nbsp; / &nbsp;
+  <a href="https://rawcdn.githack.com/Luca-it15/set-up_classification/b56d2dff5cbd3b230a913f9ec0a384a551d1c29b/docs/demo/spedizioni.html"><strong>Apri&nbsp;la&nbsp;demo ↗</strong></a> &nbsp; / &nbsp;
+  <a href="#primi-passi"><strong>Avvio&nbsp;locale</strong></a> &nbsp; / &nbsp;
   <a href="#esplorare-la-mappa"><strong>Esplora&nbsp;la&nbsp;mappa</strong></a> &nbsp; / &nbsp;
   <a href="#installare-la-skill"><strong>Installa&nbsp;la&nbsp;skill</strong></a> &nbsp; / &nbsp;
   <a href="#ai-sef"><strong>Confronta&nbsp;versioni</strong></a>
 </p>
 
 **AI Setup Classifier** mostra quali file configurano Codex, Claude Code e GitHub Copilot, quali skill sono disponibili e dove le istruzioni rimandano alla documentazione del progetto. In **Atlas** puoi selezionare una freccia e risalire al file che la giustifica.
+
+> **[Esplora la demo interattiva di `spedizioni` ↗](https://rawcdn.githack.com/Luca-it15/set-up_classification/b56d2dff5cbd3b230a913f9ec0a384a551d1c29b/docs/demo/spedizioni.html)** · [Scarica la demo offline](https://github.com/Luca-it15/set-up_classification/raw/refs/heads/develop/docs/demo/spedizioni.zip) (ZIP, 702 kB)
+>
+> Prova le quattro viste e confronta tre versioni del progetto di esempio, senza installare nulla. Se raw.githack.com mostra una schermata di conferma, seleziona **Open the page**. Per usare la copia offline, estrai lo ZIP e apri `spedizioni.html` nel browser.
 
 ## Primi passi
 
@@ -48,9 +53,11 @@ Apri `ai-setup.html` direttamente nel browser. Per conservare la cronologia, arc
 
 ## Esplorare la mappa
 
-**Un esempio dal progetto dimostrativo `spedizioni`.** Perché la mappa collega Codex alle istruzioni di Copilot? La vista **Dipendenze** mostra da dove arriva la richiesta. Apri l’immagine per ingrandirla.
+**Perché la mappa collega Codex alle istruzioni di Copilot?** Seleziona l’immagine per aprire la demo, poi scegli **Dipendenze** e segui le frecce a partire da Codex.
 
-[![Vista Dipendenze della demo spedizioni. Codex punta ad AGENTS.md, che rimanda a copilot-instructions.md. GitHub Copilot punta direttamente al proprio file.](docs/screenshots/atlas-dipendenze.png)](docs/screenshots/atlas-dipendenze.png)
+[![Apri la demo interattiva. Codex punta ad AGENTS.md, che rimanda a copilot-instructions.md. GitHub Copilot punta direttamente al proprio file.](docs/screenshots/atlas-dipendenze.png)](https://rawcdn.githack.com/Luca-it15/set-up_classification/b56d2dff5cbd3b230a913f9ec0a384a551d1c29b/docs/demo/spedizioni.html)
+
+[Ingrandisci l’immagine](docs/screenshots/atlas-dipendenze.png) · [Vedi il file su GitHub](docs/demo/spedizioni.html)
 
 <details>
 <summary><strong>Segui il percorso da Codex a copilot-instructions.md</strong></summary>
