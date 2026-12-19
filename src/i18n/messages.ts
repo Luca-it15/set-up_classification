@@ -43,3 +43,6 @@ import { v2Messages } from './v2Messages.ts';
 Object.assign(messages, v2Messages);
 
 Object.assign(messages, scanMessages);
+
+import {atlasMessages} from './atlas.ts'
+Object.assign(messages,atlasMessages)

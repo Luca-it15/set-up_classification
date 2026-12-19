@@ -21,7 +21,7 @@ const assessment=createAssessment(report,{...context,outcomes:CATALOG.criteria.m
 const run=createRunReport(report,{...context,run_id:'ui-fixture',session_id:'ui',client_version:'fixture-only',prompt:'Read handbook',started_at:new Date().toISOString()},[]);
 // Generated HTML reports are test artifacts. Do not scan them or reload the app when they change.
 const server=await createServer({
-  optimizeDeps:{entries:['index.html']},
+  optimizeDeps:{entries:['index.html'],include:['elkjs/lib/elk.bundled.js']},
   server:{host:'127.0.0.1',port:4317,strictPort:true,watch:{ignored:['**/.tmp-evidence-checks/**']}}
 });
 await server.listen();
@@ -41,6 +41,9 @@ try{
   await page.locator('.react-flow__node').first().waitFor();
   assert.ok(await page.locator('.react-flow__node').count()>1);
   const canvas=await page.locator('.react-flow').elementHandle();
+  await page.locator('.atlas-language').selectOption('en');
+  await page.getByRole('button',{name:'Dependencies',exact:true}).waitFor();
+  await page.locator('.atlas-language').selectOption('it');
   const originalSize=page.viewportSize();
   await page.setViewportSize({width:640,height:800});
   await page.waitForFunction(()=>window.innerWidth===640);

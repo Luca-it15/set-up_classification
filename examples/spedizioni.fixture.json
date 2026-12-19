@@ -1,0 +1,30 @@
+[
+  {
+    ".agents/skills/tariffe/SKILL.md": "---\nname: tariffe\ndescription: Verifica le soglie per le spese di spedizione.\n---\nControlla il prezzo prima dello sconto.\n",
+    ".claude/settings.json": "{}",
+    ".codex/config.toml": "model = \"demo-a\"\nsandbox_mode = \"read-only\"\napproval_policy = \"untrusted\"\n",
+    "AGENTS.md": "# Tariffe\n\nRead `handbook/`.\n\nConsulta [regole](handbook/tariffe.md).\n\nRun `npm test` before committing.\n",
+    "CLAUDE.md": "# Spedizioni\nRead `handbook/`.\n\nRun `npm test`.\n",
+    "handbook/index.md": "# Manuale\n\n[Tariffe](tariffe.md)\n"
+  },
+  {
+    ".agents/skills/tariffe/SKILL.md": "---\nname: tariffe\ndescription: Verifica le soglie per le spese di spedizione.\n---\nVerifica anche il valore esatto della soglia.\n",
+    ".claude/settings.json": "{}",
+    ".codex/config.toml": "model = \"demo-b\"\nsandbox_mode = \"workspace-write\"\napproval_policy = \"untrusted\"\n",
+    "AGENTS.md": "# Tariffe\n\nRead `handbook/`.\n\nConsulta [regole](handbook/tariffe.md) prima di modificare il calcolo.\n\nRun `npm test` before committing.\n",
+    "CLAUDE.md": "# Spedizioni\nRead `handbook/`.\n\nRun `npm test`.\n",
+    "handbook/index.md": "# Manuale\n\n[Tariffe](tariffe.md)\n",
+    "handbook/tariffe.md": "# Tariffe\nSpedizione gratuita da 50 euro inclusi. Sotto soglia costa 4,90 euro.\n"
+  },
+  {
+    ".agents/skills/tariffe/SKILL.md": "---\nname: tariffe\ndescription: Verifica le soglie per le spese di spedizione.\n---\nVerifica anche il valore esatto della soglia.\n",
+    ".claude/settings.json": "{}",
+    ".codex/config.toml": "model = \"demo-b\"\nsandbox_mode = \"workspace-write\"\napproval_policy = \"untrusted\"\n",
+    ".github/copilot-instructions.md": "Read `../handbook/`.\n\nRun `npm test`.\n",
+    ".github/copilot/settings.json": "{}\n",
+    "AGENTS.md": "# Tariffe\n\nRead `handbook/`.\n\nConsulta [regole](handbook/tariffe.md) prima di modificare il calcolo.\n\nRead `.github/copilot-instructions.md`.\n\nRun `npm test` before committing.\n",
+    "CLAUDE.md": "# Spedizioni\nRead `handbook/`.\n\nRun `npm test`.\n",
+    "handbook/index.md": "# Manuale\n\n[Tariffe](tariffe.md)\n",
+    "handbook/tariffe.md": "# Tariffe\nSpedizione gratuita da 50 euro inclusi. Sotto soglia costa 4,90 euro.\n"
+  }
+]

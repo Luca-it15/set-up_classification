@@ -1,4 +1,6 @@
-import {Organization} from './components/Organization.tsx';
+import {LanguagePicker} from './components/LanguagePicker.tsx';
+import {lazy,Suspense} from 'react'
+const Organization=lazy(()=>import('./components/Organization.tsx').then(m=>({default:m.Organization})))
 import {AiSefPage} from './components/AiSefPage.tsx';
 import { t } from './i18n/index.ts';
 import { useLanguage, setLanguage, LANGUAGES } from './i18n/index.ts';
@@ -14,10 +16,10 @@ import { DescriptionScan } from './components/DescriptionScan.tsx';
 import { useDescriptionScan } from './utils/useDescriptionScan.ts';
 import { DescriptionPage } from './components/DescriptionPage.tsx';
 import { EvaluationPage } from './components/EvaluationPage.tsx';
-import { PromptLabPage } from './components/PromptLabPage.tsx';
-import { SettingsEditor } from './components/SettingsEditor.tsx';
+const PromptLabPage=lazy(()=>import('./components/PromptLabPage.tsx').then(m=>({default:m.PromptLabPage})))
+const SettingsEditor=lazy(()=>import('./components/SettingsEditor.tsx').then(m=>({default:m.SettingsEditor})))
 import { SetupGraph } from './components/SetupGraph.tsx';
-import { SetupBuilder } from './components/SetupBuilder.tsx';
+const SetupBuilder=lazy(()=>import('./components/SetupBuilder.tsx').then(m=>({default:m.SetupBuilder})))
 import { ExportSetupDialog } from './components/ExportSetupDialog.tsx';
 import {fetchJson} from './utils/http.ts';
 import { readBuilderDraft } from './utils/setupBuilder.ts';
@@ -206,7 +208,7 @@ export default function App() {
 
   return <main className={`app ${palette.mode}`} style={{ '--canvas': palette.canvas.background, '--grid': palette.canvas.grid, '--ink': palette.centralTool.text, '--central': palette.centralTool.background, '--central-border': palette.centralTool.border }}>
     <a className="skip-link" href="#active-panel">{t('Vai al contenuto')}</a>
-    <header className="app-header"><div className="brand"><div className="logo">⌘</div><div><strong>AI Setup <em>Atlas</em></strong><span>{report?.workspace.name || t('Nessun setup caricato')}</span></div></div><div className="header-actions"><button disabled={importing||loading||scan.busy||scan.checking} aria-busy={importing} onClick={() => reportInput.current.click()}>{t("↑ Importa AWDF")}</button><input ref={reportInput} hidden type="file" accept=".json,.awdf" onChange={uploadReport} /><button className="ghost" disabled={!report} onClick={() => download(report, 'ai-setup.awdf')}>{t("↓ Esporta AWDF")}</button><button className="ghost" disabled={!report} onClick={() => setExportOpen(true)}>{t("Condividi setup")}</button><button className="ghost" disabled={loading||scan.busy||scan.checking} onClick={() => { setSettingsSection('workspace'); setSettingsOpen(true); }}>{t("⚙ Impostazioni")}</button><input ref={settingsInput} hidden type="file" accept=".json" onChange={importSettings} /></div></header>
+    <header className="app-header"><div className="brand"><div className="logo">⌘</div><div><strong>AI Setup <em>Atlas</em></strong><span>{report?.workspace.name || t('Nessun setup caricato')}</span></div></div><div className="header-actions"><LanguagePicker/><button disabled={importing||loading||scan.busy||scan.checking} aria-busy={importing} onClick={() => reportInput.current.click()}>{t("↑ Importa AWDF")}</button><input ref={reportInput} hidden type="file" accept=".json,.awdf" onChange={uploadReport} /><button className="ghost" disabled={!report} onClick={() => download(report, 'ai-setup.awdf')}>{t("↓ Esporta AWDF")}</button><button className="ghost" disabled={!report} onClick={() => setExportOpen(true)}>{t("Condividi setup")}</button><button className="ghost" disabled={loading||scan.busy||scan.checking} onClick={() => { setSettingsSection('workspace'); setSettingsOpen(true); }}>{t("⚙ Impostazioni")}</button><input ref={settingsInput} hidden type="file" accept=".json" onChange={importSettings} /></div></header>
     <nav className="view-tabs" role="tablist" aria-label={t('Sezioni del report')} onKeyDown={event=>{
       if(event.nativeEvent.isComposing)return;
       const index=views.findIndex(([id])=>id===activeView);
@@ -220,10 +222,14 @@ export default function App() {
     <div className="app-progress" role="status" aria-live="polite">{loading?t('Caricamento del setup…'):importing?t('Validazione del documento…'):''}</div>
     {report&&<div hidden={activeView!=='setup'}><SetupGraph report={report} palette={palette}/></div>}
     {report&&<AiSefPage active={activeView==='sef'} key={report.metadata.report_id+report.extensions['org.awdf.description'].snapshot.id} report={report}/>}
+    <Suspense fallback={<p role="status">{t('Caricamento del setup…')}</p>}>
     <Organization active={activeView==='org'}/>
     {activeView==='org'||(activeView==='sef'&&report)?null:activeView==='builder'?<SetupBuilder draft={builderDraft} setDraft={setBuilderDraft} stored={builderStored} report={report || {components:[]}} setNotice={setNotice}/>:!report&&!loading?<section className="evaluation-page"><div className="evaluation-empty"><h1>{t('Descrivi il tuo setup AI')}</h1><p>{t('Genera la descrizione con la scansione locale oppure importa un file AWDF 2.0.')}</p><button disabled={importing||loading||scan.busy||scan.checking} onClick={()=>reportInput.current.click()}>{t('Importa AWDF')}</button><button disabled={importing||scan.busy||scan.checking} onClick={loadExample}>{t('Carica esempio')}</button></div></section>:!report||activeView==='setup'?null:activeView==='description'?<DescriptionPage report={report}/>:activeView==='checklist'?<EvaluationPage report={report}/>:activeView==='assessment'||activeView==='runs'?<ArtifactsPage type={activeView} artifact={activeView==='assessment'?assessment:runReport} onImport={()=>reportInput.current.click()}/>:<PromptLabPage prompt={prompt} setPrompt={setPrompt} run={runSimulation} result={result} report={report}/>}
+    </Suspense>
     </div>
+    <Suspense fallback={null}>
     {exportOpen && <ExportSetupDialog report={report} palette={palette} language={language} close={() => setExportOpen(false)} setNotice={setNotice}/>}
     {settingsOpen && <SettingsEditor openBuilder={() => { setSettingsOpen(false); setActiveView('builder'); }} settings={appSettings} setSettings={setAppSettings} section={settingsSection} setSection={setSettingsSection} paletteId={paletteId} setPaletteId={setPaletteId} palette={palette} groups={settingsGroups} updateColor={updatePaletteColor} reset={resetPalette} importSettings={() => settingsInput.current.click()} exportSettings={exportSettings} notice={notice} saving={saving||scan.busy} save={saveSettings} close={() => setSettingsOpen(false)} setNotice={setNotice} dirty={settingsDirty} />}
+    </Suspense>
   </main>;
 }

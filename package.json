@@ -4,6 +4,7 @@
   "version": "2.0.0",
   "type": "module",
   "scripts": {
+    "demo": "node scripts/demo.mts",
     "prestart": "npm run build",
     "start": "node server.mts",
     "dev": "node server.mts --dev",
@@ -23,7 +24,7 @@
     "ai-sef:copilot": "node scripts/install-skill.mts github_copilot --skill=ai-sef-inspect",
     "ai-sef:claude": "node scripts/install-skill.mts claude_code --skill=ai-sef-inspect",
     "ai-sef:inspect": "node scripts/ai-sef-inspect.mts",
-    "test:core": "node --test scripts/test-v2.mts scripts/test-ai-sef.mts",
+    "test:core": "node --test scripts/test-graph.mts scripts/test-v2.mts scripts/test-ai-sef.mts",
     "test:rules": "node scripts/test-ai-tool-rules.mts",
     "test:description": "node scripts/test-description-regressions.mts",
     "test:scanner": "node scripts/test-configuration-links.mts && node scripts/test-scan-safety.mts",
@@ -52,7 +53,10 @@
     "skill:install:github_copilot": "node scripts/install-skill.mts github_copilot",
     "recorder:prepare:github_copilot": "node scripts/prepare-recorder.mts github_copilot",
     "skill:install:all": "node scripts/install-skill.mts all",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.strict.json",
+    "lint": "eslint src scripts server.mts",
+    "format": "prettier --write src/graph",
+    "format:check": "prettier --check src/graph"
   },
   "dependencies": {
     "@vitejs/plugin-react": "6.0.5",
@@ -69,9 +73,13 @@
     "node": "^22.20.0 || >=24.0.0"
   },
   "devDependencies": {
+    "@babel/core": "^8.1.9",
+    "@babel/eslint-parser": "^8.1.8",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
     "typescript": "^7.1.2"
   }
 }
