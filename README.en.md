@@ -1,13 +1,15 @@
 <p align="center"><a href="README.md" lang="it">Italiano</a> &nbsp;·&nbsp; <strong>English</strong></p>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/atlas-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/atlas-light.svg">
-  <img src="docs/assets/atlas-light.svg" alt="AI Setup Classifier · AWDF 2.0. Codex and Claude Code reach the same handbook through their respective instructions." width="1200">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/atlas-dark-en.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/atlas-light-en.svg">
+  <img src="docs/assets/atlas-light-en.svg" alt="AI Setup Classifier · AWDF 2.0. Codex and Claude Code reach the same handbook through their respective instructions." width="1200">
 </picture>
 
+[![AWDF checks](https://github.com/Luca-it15/set-up_classification/actions/workflows/awdf.yml/badge.svg?branch=develop)](https://github.com/Luca-it15/set-up_classification/actions/workflows/awdf.yml) [![AWDF 2.0](https://img.shields.io/badge/AWDF-2.0-06756b)](specification/AWDF-SPECIFICATION.md) [![Node](https://img.shields.io/badge/node-22.20%20%7C%2024%2B-326d36)](package.json) [![MIT](https://img.shields.io/badge/license-MIT-366da5)](LICENSE)
+
 <p align="center">
-  <a href="https://rawcdn.githack.com/Luca-it15/set-up_classification/b56d2dff5cbd3b230a913f9ec0a384a551d1c29b/docs/demo/spedizioni.html"><strong>Open&nbsp;the&nbsp;demo ↗</strong></a> &nbsp; / &nbsp;
+  <a href="https://rawcdn.githack.com/Luca-it15/set-up_classification/1ab96866ebc91bb5d4c62f1956e934dc711918db/docs/demo/spedizioni.html?lang=en"><strong>Open&nbsp;the&nbsp;demo ↗</strong></a> &nbsp; / &nbsp;
   <a href="#what-is-awdf"><strong>What&nbsp;is&nbsp;AWDF?</strong></a> &nbsp; / &nbsp;
   <a href="#getting-started"><strong>Run&nbsp;locally</strong></a> &nbsp; / &nbsp;
   <a href="#explore-the-map"><strong>Explore&nbsp;the&nbsp;map</strong></a> &nbsp; / &nbsp;
@@ -17,9 +19,13 @@
 
 **AI Setup Classifier** shows which files configure Codex, Claude Code, and GitHub Copilot, which skills are available, and where instructions point to project documentation. In **Atlas**, select an arrow to see the file that supports the connection.
 
-> **[Explore the interactive `spedizioni` demo ↗](https://rawcdn.githack.com/Luca-it15/set-up_classification/b56d2dff5cbd3b230a913f9ec0a384a551d1c29b/docs/demo/spedizioni.html)** · [Download the offline demo](https://github.com/Luca-it15/set-up_classification/raw/refs/heads/develop/docs/demo/spedizioni.zip) (ZIP, 702 kB)
+> **[Explore the interactive `spedizioni` demo ↗](https://rawcdn.githack.com/Luca-it15/set-up_classification/1ab96866ebc91bb5d4c62f1956e934dc711918db/docs/demo/spedizioni.html?lang=en)** · [Download the offline demo](https://github.com/Luca-it15/set-up_classification/raw/1ab96866ebc91bb5d4c62f1956e934dc711918db/docs/demo/spedizioni.zip) (ZIP)
 >
-> Try the four views and compare three versions of the sample project in your browser. If raw.githack.com shows a confirmation screen, select **Open the page**. For offline use, extract the ZIP and open `spedizioni.html`. The demo and screenshots use Italian labels.
+> Try the four views and compare three versions of the sample project in your browser. If raw.githack.com shows a confirmation screen, select **Open the page**. For offline use, extract the ZIP and open `spedizioni.html`.
+
+**Choose your language** in the top bar of Atlas or the generated HTML. Switch between Italian, English, Spanish, French, German and Portuguese without resetting the map. Evidence and file names retain their original wording.
+
+Select **Minimap** to navigate, **Present** to hide controls, or **Export SVG view** to save the visible page. In **Governance**, select two consecutive snapshots by moving the slider to the newer one. Expand a count to see additions, removals and possible conflicts.
 
 ## What is AWDF?
 
@@ -66,11 +72,13 @@ Open `ai-setup.html` directly in your browser. To keep a history, save a copy of
 
 ## Explore the map
 
-**Why does the map link Codex to Copilot instructions?** Select the image to open the demo, choose **Dependencies** (**Dipendenze**), and follow the arrows from Codex.
+**Why does the map link Codex to Copilot instructions?** Select the image to open the demo, choose **Dependencies**, and follow the arrows from Codex.
 
-[![Open the interactive demo. Codex points to AGENTS.md, which refers to copilot-instructions.md. GitHub Copilot points directly to its own file.](docs/screenshots/atlas-dipendenze.png)](https://rawcdn.githack.com/Luca-it15/set-up_classification/b56d2dff5cbd3b230a913f9ec0a384a551d1c29b/docs/demo/spedizioni.html)
+[![Open the interactive demo. Codex points to AGENTS.md, which refers to copilot-instructions.md. GitHub Copilot points directly to its own file.](docs/screenshots/atlas-dipendenze-en.png)](https://rawcdn.githack.com/Luca-it15/set-up_classification/1ab96866ebc91bb5d4c62f1956e934dc711918db/docs/demo/spedizioni.html?lang=en)
 
-[Enlarge the image](docs/screenshots/atlas-dipendenze.png) · [View the file on GitHub](docs/demo/spedizioni.html)
+![Codex → AGENTS.md → copilot-instructions.md → handbook](docs/assets/trace-en.svg)
+
+[Enlarge the image](docs/screenshots/atlas-dipendenze-en.png) · [View the file on GitHub](docs/demo/spedizioni.html)
 
 <details>
 <summary><strong>Follow the connection from Codex to copilot-instructions.md</strong></summary>
@@ -86,7 +94,7 @@ The map gives configuration and required reading distinct connection types. To v
 <details>
 <summary><strong>See the Ecosystem overview for the same demo</strong></summary>
 
-[![Ecosystem view with three AI clients and four resource categories. Grouped edges show the number of relationships.](docs/screenshots/atlas-ecosistema.png)](docs/screenshots/atlas-ecosistema.png)
+[![Ecosystem view with three AI clients and four resource categories. Grouped edges show the number of relationships.](docs/screenshots/atlas-ecosistema-en.png)](docs/screenshots/atlas-ecosistema-en.png)
 
 </details>
 
@@ -208,6 +216,23 @@ Use the context template to classify changes across the ten dimensions. In **Org
 [Guide to recording, dashboards, and benchmarks (Italian)](docs/AI-SEF.md) · [AI-SEF](https://github.com/Luca-it15/ai-sef)
 
 </details>
+
+## Architecture and development
+
+```mermaid
+flowchart LR
+  A[Workspace] --> B[AI Setup Classifier]
+  B --> C[AWDF 2.0]
+  C --> D[Atlas · HTML]
+  C --> E[AI-SEF]
+  F[Observed runs] --> G[Benchmark]
+  G --> H[Organization]
+  E --> H
+```
+
+[Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md) · [Release](https://github.com/Luca-it15/set-up_classification/releases)
+
+Run `npm run demo` to rebuild the three synthetic snapshots in `dist-demo`. The output is a standalone HTML file and the latest AWDF report.
 
 ## Technical guide
 
