@@ -9,7 +9,7 @@
 [![AWDF checks](https://github.com/Luca-it15/set-up_classification/actions/workflows/awdf.yml/badge.svg?branch=develop)](https://github.com/Luca-it15/set-up_classification/actions/workflows/awdf.yml) [![AWDF 2.0](https://img.shields.io/badge/AWDF-2.0-06756b)](specification/AWDF-SPECIFICATION.md) [![Node](https://img.shields.io/badge/node-22.20%20%7C%2024%2B-326d36)](package.json) [![MIT](https://img.shields.io/badge/license-MIT-366da5)](LICENSE)
 
 <p align="center">
-  <a href="https://rawcdn.githack.com/Luca-it15/set-up_classification/1ab96866ebc91bb5d4c62f1956e934dc711918db/docs/demo/spedizioni.html?lang=en"><strong>Open&nbsp;the&nbsp;demo ↗</strong></a> &nbsp; / &nbsp;
+  <a href="https://luca-it15.github.io/set-up_classification/?lang=en"><strong>Open&nbsp;the&nbsp;demo ↗</strong></a> &nbsp; / &nbsp;
   <a href="#what-is-awdf"><strong>What&nbsp;is&nbsp;AWDF?</strong></a> &nbsp; / &nbsp;
   <a href="#getting-started"><strong>Run&nbsp;locally</strong></a> &nbsp; / &nbsp;
   <a href="#explore-the-map"><strong>Explore&nbsp;the&nbsp;map</strong></a> &nbsp; / &nbsp;
@@ -19,9 +19,9 @@
 
 **AI Setup Classifier** shows which files configure Codex, Claude Code, and GitHub Copilot, which skills are available, and where instructions point to project documentation. In **Atlas**, select an arrow to see the file that supports the connection.
 
-> **[Explore the interactive `spedizioni` demo ↗](https://rawcdn.githack.com/Luca-it15/set-up_classification/1ab96866ebc91bb5d4c62f1956e934dc711918db/docs/demo/spedizioni.html?lang=en)** · [Download the offline demo](https://github.com/Luca-it15/set-up_classification/raw/1ab96866ebc91bb5d4c62f1956e934dc711918db/docs/demo/spedizioni.zip) (ZIP)
+> **[Explore the interactive `spedizioni` demo ↗](https://luca-it15.github.io/set-up_classification/?lang=en)** · [Download the offline demo](https://luca-it15.github.io/set-up_classification/spedizioni.zip) (ZIP)
 >
-> Try the four views and compare three versions of the sample project in your browser. If raw.githack.com shows a confirmation screen, select **Open the page**. For offline use, extract the ZIP and open `spedizioni.html`.
+> Try the four views and compare three versions of the sample project in your browser. For offline use, extract the ZIP and open `spedizioni.html`.
 
 **Choose your language** in the top bar of Atlas or the generated HTML. Switch between Italian, English, Spanish, French, German and Portuguese without resetting the map. Evidence and file names retain their original wording.
 
@@ -74,7 +74,7 @@ Open `ai-setup.html` directly in your browser. To keep a history, save a copy of
 
 **Why does the map link Codex to Copilot instructions?** Select the image to open the demo, choose **Dependencies**, and follow the arrows from Codex.
 
-[![Open the interactive demo. Codex points to AGENTS.md, which refers to copilot-instructions.md. GitHub Copilot points directly to its own file.](docs/screenshots/atlas-dipendenze-en.png)](https://rawcdn.githack.com/Luca-it15/set-up_classification/1ab96866ebc91bb5d4c62f1956e934dc711918db/docs/demo/spedizioni.html?lang=en)
+[![Open the interactive demo. Codex points to AGENTS.md, which refers to copilot-instructions.md. GitHub Copilot points directly to its own file.](docs/screenshots/atlas-dipendenze-en.png)](https://luca-it15.github.io/set-up_classification/?lang=en)
 
 ![Codex → AGENTS.md → copilot-instructions.md → handbook](docs/assets/trace-en.svg)
 

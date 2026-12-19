@@ -1,16 +1,17 @@
+import type { Fields, Report } from "../domain.ts";
 import { relationKind } from '../evaluator/contracts.ts';
 import { t } from '../i18n/index.ts';
 import { relationTone } from './setupExportMap.ts';
 import { toolScope, discoveredWikis } from './graphModel.ts';
 
-const safeHex = (value, fallback) => /^#[\da-f]{3}(?:[\da-f]{3})?$/i.test(value || '') ? value : fallback;
-const blend = (first, second, amount) => {
-  const expand = value => value.length === 4 ? '#' + [...value.slice(1)].map(char => char + char).join('') : value;
+const safeHex = (value: string, fallback: string) => /^#[\da-f]{3}(?:[\da-f]{3})?$/i.test(value || '') ? value : fallback;
+const blend = (first: string, second: string, amount: number) => {
+  const expand = (value: string) => value.length === 4 ? '#' + [...value.slice(1)].map(char => char + char).join('') : value;
   const a = expand(first), b = expand(second);
   return '#' + [1, 3, 5].map(index => Math.round(parseInt(a.slice(index, index + 2), 16) * (1 - amount) + parseInt(b.slice(index, index + 2), 16) * amount).toString(16).padStart(2, '0')).join('');
 };
 
-export function createSetupHtml({ report, model, mapSvg, palette, bg, ink, language, includePaths, kindLabel, escapeMarkup }) {
+export function createSetupHtml({ report, model, mapSvg, palette, bg, ink, language, includePaths, kindLabel, escapeMarkup }: { report: Report; model: ReturnType<typeof import('./graphModel.ts').buildGraphModel>; mapSvg: string; palette: Fields; bg: string; ink: string; language: string; includePaths: boolean; kindLabel: (value:string)=>string; escapeMarkup: (value:unknown)=>string }) {
   const esc = escapeMarkup;
   const components = report.components || [];
   const relationships = report.relationships || [];
@@ -36,8 +37,8 @@ export function createSetupHtml({ report, model, mapSvg, palette, bg, ink, langu
     '.tool-nav{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 18px}.tool-nav a,.tool-scope{border:1px solid var(--border);border-radius:9px;background:var(--surface)}.tool-nav a{padding:8px 12px;text-decoration:none;font-size:12px}.tool-nav a:hover,.tool-nav a:focus-visible{border-color:var(--accent)}.tool-scope{padding:18px 20px;margin:12px 0;scroll-margin-top:16px}.tool-scope:target{border-color:var(--accent)}.tool-scope h3{margin:0 0 5px;font-size:17px}.tool-scope p,.wiki-discovery p{margin:0 0 10px;color:var(--muted);font-size:12px}.tool-scope details{border-top:1px solid var(--border);padding:9px 0}.tool-scope summary{font-size:12px}.tool-scope ul,.wiki-discovery ul{display:flex;flex-wrap:wrap;gap:7px 16px;padding:0;margin:9px 0;list-style:none}.tool-scope li,.wiki-discovery li{font-size:11px}.tool-scope li small{display:block;color:var(--muted);font-size:10px}.tool-scope a,.wiki-discovery a{color:var(--accent)}.wiki-discovery{border-left:2px solid var(--accent);padding:12px 16px;margin-top:20px;background:var(--surface)}.wiki-discovery h3{font-size:14px;margin:0 0 6px}',
     '@media(max-width:900px){.intro{grid-template-columns:1fr}.stats{justify-content:flex-start}.catalog{grid-template-columns:1fr}.index{position:static;display:flex;flex-wrap:wrap;gap:0 14px}.index h3{width:100%}.index a{min-width:130px}.record{grid-template-columns:minmax(0,1fr) auto}.record p{grid-column:1/-1}}@media(max-width:640px){.topbar{align-items:flex-start;flex-direction:column}.topbar nav{gap:12px}.offline{display:none}.stats{gap:10px;flex-wrap:wrap}.stats div{min-width:62px}.map-frame svg{min-width:760px}.panel-head{align-items:flex-start;flex-direction:column}.relationship-list summary{flex-wrap:wrap}.relationship-list .relation-kind{margin-left:25px}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.map-frame .node-plate,.map-frame .node-halo{transition:none}}@media print{body{background:white;color:black}.topbar,.index{display:none}.panel,.group{break-inside:avoid}details{display:block}.map-frame{overflow:visible}.map-frame svg{min-width:0}.section-head{break-after:avoid}}'
   ].join('');
-  const verificationLabel = status => t(({ verified: 'Verificato', partially_verified: 'Parzialmente verificato', declared_only: 'Solo dichiarato', inferred: 'Inferito', not_verified: 'Non verificato' })[status] || 'Non verificato');
-  const records = items => items.map(item => {
+  const verificationLabel = (status: number) => t(({ verified: 'Verificato', partially_verified: 'Parzialmente verificato', declared_only: 'Solo dichiarato', inferred: 'Inferito', not_verified: 'Non verificato' })[status] || 'Non verificato');
+  const records = (items: Fields[]) => items.map(item => {
     const anchor = componentAnchor.get(item.id);
     return '<div class="record" id="' + anchor + '"><h3>' + esc(item.name) + '<small>' + esc(item.kind) + (item.subtype ? ' · ' + esc(item.subtype) : '') + '</small></h3><div><p>' + esc(item.description || '—') + '</p>' + (includePaths && item.path ? '<code>' + esc(item.path) + '</code>' : '') + '</div><span class="state">' + esc(verificationLabel(item.verification_status)) + '</span></div>';
   }).join('');
@@ -53,10 +54,10 @@ export function createSetupHtml({ report, model, mapSvg, palette, bg, ink, langu
   const toolSections = model.tools.map((tool, index) => {
     const scope = toolScope(model, tool.id);
     const related = components.filter(item => item.id !== tool.id && scope.visibleIds.has(item.id));
-    const groups = model.groups.map(group => ({ name: t(group.name), items: group.items.filter(item => scope.visibleIds.has(item.id)) })).filter(group => group.items.length);
+    const groups = model.groups.map(group => ({ name: t(group.name), items: group.items.filter((item: Fields) => scope.visibleIds.has(item.id)) })).filter(group => group.items.length);
     const outsideMap = related.filter(item => !model.groupFor.has(item.id));
     if (outsideMap.length) groups.push({ name: t('Componenti fuori mappa'), items: outsideMap });
-    const groupRows = groups.map(group => '<details open><summary>' + esc(group.name) + ' · ' + group.items.length + '</summary><ul>' + group.items.map(item => '<li><a href="' + '#' + componentAnchor.get(item.id) + '">' + esc(item.name) + '</a>' + (scope.referencedIds.has(item.id) && !scope.connectedIds.has(item.id) ? '<small>' + esc(t('Citata nelle istruzioni del tool · collegamento da verificare')) + '</small>' : '') + '</li>').join('') + '</ul></details>').join('');
+    const groupRows = groups.map(group => '<details open><summary>' + esc(group.name) + ' · ' + group.items.length + '</summary><ul>' + group.items.map((item: Fields) => '<li><a href="' + '#' + componentAnchor.get(item.id) + '">' + esc(item.name) + '</a>' + (scope.referencedIds.has(item.id) && !scope.connectedIds.has(item.id) ? '<small>' + esc(t('Citata nelle istruzioni del tool · collegamento da verificare')) + '</small>' : '') + '</li>').join('') + '</ul></details>').join('');
     return '<section class="tool-scope" id="tool-' + index + '"><h3>' + esc(tool.name) + '</h3><p>' + related.length + ' ' + esc(t('elementi')) + ' · ' + esc(t('Solo componenti nel perimetro del tool; la presenza nel workspace non prova il collegamento.')) + '</p>' + (groupRows || '<p>' + esc(t('Nessun componente collegato a questo tool.')) + '</p>') + '</section>';
   }).join('');
   const wikis = discoveredWikis(model);
@@ -71,7 +72,7 @@ export function createSetupHtml({ report, model, mapSvg, palette, bg, ink, langu
   }).join('');
   const legendKinds = ['contractual', 'configured', 'available', 'observed', 'structural'];
   const dashes = { contractual: '', configured: '10 5', available: '3 5', observed: '14 3 3 3', structural: '2 3' };
-  const legend = legendKinds.map(kind => '<span class="legend-item"><svg viewBox="0 0 30 8" aria-hidden="true"><path d="M0 4H30" fill="none" stroke="' + relationTone(kind, ink) + '" stroke-width="2" stroke-dasharray="' + dashes[kind] + '"/></svg>' + esc(kindLabel(kind)) + '</span>').join('');
+  const legend = legendKinds.map(kind => '<span class="legend-item"><svg viewBox="0 0 30 8" aria-hidden="true"><path d="M0 4H30" fill="none" stroke="' + relationTone(kind, ink) + '" stroke-width="2" stroke-dasharray="' + dashes[kind as keyof typeof dashes] + '"/></svg>' + esc(kindLabel(kind)) + '</span>').join('');
   return '<!doctype html><html lang="' + esc(language) + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; base-uri \'none\'; form-action \'none\'"><title>' + esc(report.workspace?.name) + ' · AI Setup Atlas</title><style>' + css + '</style></head><body>'
     + '<a class="skip" href="#map">' + esc(t('Vai alla mappa')) + '</a><header class="topbar"><div class="brand">AWDF <span>/</span> SETUP ATLAS</div><nav aria-label="' + esc(t('Navigazione del report')) + '"><a href="#map">' + esc(t('Mappa setup')) + '</a><a href="#inventory">' + esc(t('Componenti')) + '</a><a href="#links">' + esc(t('Collegamenti')) + '</a></nav><span class="offline">' + esc(t('Setup condiviso · consultabile offline')) + '</span></header>'
     + '<main><section class="intro"><div><p class="eyebrow">' + esc(t('Setup condiviso · consultabile offline')) + '</p><h1>' + esc(report.workspace?.name) + '</h1></div><dl class="stats"><div><dt>' + esc(t('Tool AI')) + '</dt><dd>' + model.tools.length + '</dd></div><div><dt>' + esc(t('Componenti')) + '</dt><dd>' + components.length + '</dd></div><div><dt>' + esc(t('Collegamenti')) + '</dt><dd>' + relationships.length + '</dd></div></dl></section>'

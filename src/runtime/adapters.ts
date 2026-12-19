@@ -1,9 +1,10 @@
+import type { Fields } from "../domain.ts";
 const EVENT_TYPES={PreToolUse:'tool_start',preToolUse:'tool_start',PostToolUse:'tool_result',postToolUse:'tool_result',PostToolUseFailure:'tool_error',postToolUseFailure:'tool_error',errorOccurred:'tool_error',Stop:'turn_end',agentStop:'turn_end',Interrupt:'interrupted',SessionEnd:'session_end',sessionEnd:'session_end',UserPromptSubmit:'prompt',userPromptSubmitted:'prompt',SubagentStart:'agent_start',SubagentStop:'agent_end'};
 export const CLIENTS={codex:{name:'Codex',version_required:true},claude_code:{name:'Claude Code',version_required:true},github_copilot:{name:'Copilot CLI',version_required:true}};
-export function normalizeNativeEvent(toolId,raw,eventName) {
-  if(!CLIENTS[toolId])throw Error('Client non supportato');
+export function normalizeNativeEvent(toolId: string,raw: Fields,eventName: string) {
+  if(!CLIENTS[toolId as keyof typeof CLIENTS])throw Error('Client non supportato');
   const nativeName=raw.hook_event_name||raw.event||eventName;
-  const type=raw.is_interrupt===true||(['SessionEnd','sessionEnd'].includes(nativeName)&&['abort','timeout','error'].includes(raw.reason))?'interrupted':EVENT_TYPES[nativeName];
+  const type=raw.is_interrupt===true||(['SessionEnd','sessionEnd'].includes(nativeName)&&['abort','timeout','error'].includes(raw.reason))?'interrupted':EVENT_TYPES[nativeName as keyof typeof EVENT_TYPES];
   if(!type)throw Error(`Evento non supportato: ${nativeName}`);
   const session=raw.session_id||raw.sessionId;
   if(!session)throw Error('Evento privo di sessione: associazione non verificabile');

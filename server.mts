@@ -33,12 +33,12 @@ function isInside(directory: string, target: string) {
 }
 
 async function serveStatic(request: http.IncomingMessage, response: http.ServerResponse, dist: string) {
-  if (!['GET', 'HEAD'].includes(request.method)) {
+  if (!['GET', 'HEAD'].includes(request.method??'')) {
     response.setHeader('Allow', 'GET, HEAD');
     return sendJson(response, 405, { error: 'Metodo non consentito.' });
   }
   // Decode before normalization so traversal attempts cannot become SPA routes.
-  const pathname = decodeURIComponent(request.url.split('?')[0]);
+  const pathname = decodeURIComponent((request.url??'/').split('?')[0]);
   const segments = pathname.split('/').filter(Boolean);
   if (!pathname.startsWith('/') || /[\\\0:]/.test(pathname) || segments.some(segment => segment.startsWith('.'))) {
     return sendJson(response, 404, { error: 'File non trovato.' });
@@ -47,8 +47,8 @@ async function serveStatic(request: http.IncomingMessage, response: http.ServerR
   if (!isInside(dist, target)) return sendJson(response, 404, { error: 'File non trovato.' });
   try {
     if (!(await fs.promises.stat(target)).isFile()) target = '';
-  } catch (error) {
-    if (!['ENOENT', 'ENOTDIR'].includes(error.code)) throw error;
+  } catch (cause) { const error: NodeJS.ErrnoException = cause instanceof Error ? cause : new Error(String(cause));
+    if (!['ENOENT', 'ENOTDIR'].includes(error.code??'')) throw error;
     target = '';
   }
   if (!target) {
@@ -62,7 +62,7 @@ async function serveStatic(request: http.IncomingMessage, response: http.ServerR
   if (!isInside(dist, await fs.promises.realpath(target))) return sendJson(response, 404, { error: 'File non trovato.' });
   const content = await fs.promises.readFile(target);
   response.writeHead(200, {
-    'Content-Type': MIME_TYPES[path.extname(target).toLowerCase()] || 'application/octet-stream',
+    'Content-Type': MIME_TYPES[path.extname(target).toLowerCase() as keyof typeof MIME_TYPES] || 'application/octet-stream',
     'Content-Length': content.length,
     'Cache-Control': 'no-cache',
     'X-Content-Type-Options': 'nosniff'
@@ -101,7 +101,7 @@ async function selectFolder() {
 }
 
 async function api(request: http.IncomingMessage, response: http.ServerResponse, settingsPath: string, reportPath: string, descriptionJob: ReturnType<typeof createDescriptionJob>) {
-  const url = new URL(request.url, 'http://localhost');
+  const url = new URL(request.url??'/', 'http://localhost');
   if (url.pathname === '/api/settings' && request.method === 'GET') {
     const value = fs.existsSync(settingsPath) ? JSON.parse(fs.readFileSync(settingsPath, 'utf8')) : DEFAULT_SETTINGS;
     return sendJson(response, 200, value);
@@ -141,8 +141,8 @@ async function api(request: http.IncomingMessage, response: http.ServerResponse,
 export async function createAppServer({ runtimeRoot = root, dev = false } = {}) {
   const settingsPath = path.join(runtimeRoot, 'ai-setup-settings.json');
   const reportPath = path.join(runtimeRoot, 'ai-setup.json');
-  let vite;
-  let dist;
+  let vite: import('vite').ViteDevServer|undefined;
+  let dist: string|undefined;
   if (dev) {
     const { createServer } = await import('vite');
     vite = await createServer({ root: runtimeRoot, appType: 'spa', server: { middlewareMode: true } });
@@ -158,19 +158,19 @@ export async function createAppServer({ runtimeRoot = root, dev = false } = {}) 
   const descriptionJob = createDescriptionJob({ runtimeRoot, validateSettings });
   const server = http.createServer(async (request, response) => {
     try {
-      const pathname = new URL(request.url, 'http://localhost').pathname;
+      const pathname = new URL(request.url??'/', 'http://localhost').pathname;
       if (pathname === '/api' || pathname.startsWith('/api/')) {
         const handled = await api(request, response, settingsPath, reportPath, descriptionJob);
         if (handled !== false) return;
         return sendJson(response, 404, { error: 'Endpoint non trovato.' });
       }
-      if (!vite) return await serveStatic(request, response, dist);
-      vite.middlewares(request, response, error => {
+      if (!vite) return await serveStatic(request, response, dist!);
+      vite.middlewares(request, response, (error: Error) => {
         if (error) vite.ssrFixStacktrace(error);
         if (error && !response.headersSent) sendJson(response, 500, { error: error.message });
       });
-    } catch (error) {
-      if (!response.headersSent) sendJson(response, error.status || 400, { error: error.message });
+    } catch (cause) { const error: NodeJS.ErrnoException = cause instanceof Error ? cause : new Error(String(cause));
+      if (!response.headersSent) sendJson(response, ("status" in error && typeof error.status==="number" ? error.status : 0) || 400, { error: error.message });
     }
   });
   return { server, close: async () => {
@@ -205,7 +205,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       await app.close();
       process.exit(0);
     });
-  } catch (error) {
+  } catch (cause) { const error: NodeJS.ErrnoException = cause instanceof Error ? cause : new Error(String(cause));
     console.error(error.message);
     process.exitCode = 1;
   }

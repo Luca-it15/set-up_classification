@@ -16,11 +16,11 @@ try {
   const page = await browser.newPage({
     viewport: { width: 1440, height: 950 },
   });
-  const errors = [];
+  const errors: string[] = [];
   await watchBrowserErrors(page, errors);
   page.setDefaultTimeout(7500);
   await page.goto(pathToFileURL(process.argv[2]).href);
-  const click = (name) =>
+  const click = (name: string) =>
     page.getByRole("button", { name, exact: true }).click();
   const ready = () =>
     page
@@ -51,9 +51,9 @@ try {
   await ready();
   const labels = await page
     .locator(".react-flow__edge")
-    .evaluateAll((nodes) => nodes.map((n) => n.getAttribute("aria-label")));
-  assert(!labels.some((l) => l.includes("Codex → copilot-instructions.md")));
-  assert(labels.some((l) => l.includes("AGENTS.md → copilot-instructions.md")));
+    .evaluateAll((nodes: Element[]) => nodes.map((n: Element) => n.getAttribute("aria-label")));
+  assert(!labels.some((l: string|null) => l!.includes("Codex → copilot-instructions.md")));
+  assert(labels.some((l: string|null) => l!.includes("AGENTS.md → copilot-instructions.md")));
   await page.locator(".atlas-visible-connections summary").click();
   await page
     .locator(".atlas-visible-connections button")

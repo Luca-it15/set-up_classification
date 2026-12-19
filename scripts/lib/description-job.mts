@@ -37,7 +37,7 @@ export function createDescriptionJob({ runtimeRoot, validateSettings, run = exec
       // Deferring also makes synchronous executor failures observable as job failures.
       pending = Promise.resolve().then(() => run(process.execPath,
         [scanner, settings.workspace.folders[0], reportPath, settingsPath, '--summary'],
-        { cwd: runtimeRoot, windowsHide: true, maxBuffer: 4 * 1024 * 1024, signal: controller.signal }
+        { cwd: runtimeRoot, windowsHide: true, maxBuffer: 4 * 1024 * 1024, signal: controller?.signal }
       )).then(({ stdout }) => {
         const summary: DescriptionSummary = JSON.parse(stdout);
         if (!summary.report_id || summary.format_version !== '2.0.0') throw Error('Riepilogo della scansione non valido.');
@@ -49,7 +49,7 @@ export function createDescriptionJob({ runtimeRoot, validateSettings, run = exec
       return structuredClone(state);
     },
     async close() {
-      if (state.status === 'running') controller.abort();
+      if (state.status === 'running') controller?.abort();
       await pending;
     }
   };

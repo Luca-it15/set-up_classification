@@ -1,3 +1,4 @@
+import type { Fields } from "../src/domain.ts";
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -46,17 +47,17 @@ const result=spawnSync(process.execPath,['scripts/describe-setup.mts',workspace,
 assert.equal(result.status,0,result.stderr);
 assert.deepEqual(validateAwdfFile(output),[]);
 const report=JSON.parse(fs.readFileSync(output, 'utf8'));
-const configComponent=report.components.find(c=>c.subtype==='codex_configuration');
+const configComponent=report.components.find((c: Fields)=>c.subtype==='codex_configuration');
 assert.equal(configComponent.properties.declared_settings.model,'fixture-model');
 assert.equal(configComponent.properties.declared_settings.approval_policy,'on-request');
 assert.equal(configComponent.properties.declared_settings.sandbox_mode,'workspace-write');
-const linked=(name,kind)=>report.relationships.filter(e=>e.properties?.relation_kind===kind && report.components.find(c=>c.id===e.source_id)?.subtype==='reference_ai_coding_tool' && report.components.find(c=>c.id===e.target_id)?.name===name);
+const linked=(name: string,kind: string)=>report.relationships.filter((e: Fields)=>e.properties?.relation_kind===kind && report.components.find((c: Fields)=>c.id===e.source_id)?.subtype==='reference_ai_coding_tool' && report.components.find((c: Fields)=>c.id===e.target_id)?.name===name);
 for(const name of ['active@vendor','active','claude-active@vendor','remote']) assert.equal(linked(name,'configured').length,1,name);
 for(const name of ['inactive@vendor','off','incomplete','claude-off@vendor','disabled']) assert.equal(linked(name,'configured').length,0,name);
 assert.equal(linked('Skill evaluator','available').length,1);
 assert.equal(linked('Writer','available').length,1);
 assert.equal(linked('Registered','configured').length,1);
 assert.equal(linked('Disabled skill','available').length,0);
-assert.ok(report.components.find(c=>c.name==='Disabled skill').properties.disabled);
+assert.ok(report.components.find((c: Fields)=>c.name==='Disabled skill').properties.disabled);
 assert.equal(report.extensions['org.awdf.description'].snapshot.static_contracts.records.length,0,'Configuration requires no instruction contract');
 console.log('Configuration connections PASS: TOML/JSON, active/disabled/incomplete entries, tool ownership, skill names, no fabricated contracts.');

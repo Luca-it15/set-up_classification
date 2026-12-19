@@ -1,3 +1,4 @@
+import type { Fields } from "../src/domain.ts";
 import {buildGraphModel,mapRelations,mapRoutes} from '../src/utils/graphModel.ts';
 import {orderedHistory,graphChanges,checkReview} from '../src/utils/graphHistory.ts';
 import {dashboard,summarize} from '../src/evaluator/governance.ts';
@@ -14,7 +15,7 @@ import {fixture} from './lib/fixtures-v2.mts';
 
 const file='examples/codex-workspace.ai-setup.json';
 const current=JSON.parse(fs.readFileSync(file, 'utf8'));
-const cli=(...args)=>spawnSync(process.execPath,['scripts/ai-sef-inspect.mts',...args],{encoding:'utf8'});
+const cli=(...args: string[])=>spawnSync(process.execPath,['scripts/ai-sef-inspect.mts',...args],{encoding:'utf8'});
 fs.mkdirSync('.tmp-evidence-checks',{recursive:true});
 const temp=()=>fs.mkdtempSync(path.resolve('.tmp-evidence-checks/sef-'));
 
@@ -34,17 +35,17 @@ test('Copilot and its instruction document retain distinct roles at the same pat
   const original=structuredClone(report.relationships);
   const graph=buildGraphModel(report);
   const view=mapRelations(report,graph);
-  const doc=path=>view.components.find(c=>c.kind==='document'&&c.path===path).id;
-  const tool=id=>view.tools.find(c=>c.properties.tool_id===id).id;
+  const doc=(path: string)=>view.components.find(c=>c.kind==='document'&&c.path===path)!.id;
+  const tool=(id: string)=>view.tools.find(c=>c.properties.tool_id===id)!.id;
   const routes=mapRoutes([...view.relations,...view.referenceRelations],new Map(),new Set(view.byId.keys()));
-  const link=(a,b)=>routes.find(r=>r.source_id===a&&r.target_id===b);
+  const link=(a: string,b: string)=>routes.find(r=>r.source_id===a&&r.target_id===b);
   assert.ok(link(tool('codex'),doc('AGENTS.md')));
   assert.ok(link(tool('github_copilot'),doc(file)));
   assert.equal(link(tool('codex'),doc(file)),undefined);
   const indirect=link(doc('AGENTS.md'),doc(file));
-  assert.ok(indirect.members.some(id=>original.some(e=>e.id===id&&e.properties?.contract_id)));
+  assert.ok(indirect.members.some((id: string)=>original.some((e: Fields)=>e.id===id&&e.properties?.contract_id)));
   assert.ok(view.conditional.length);
-  assert.ok(mapRelations(report,graph,true).relations.some(e=>e.properties.conditional));
+  assert.ok(mapRelations(report,graph,true).relations.some(e=>e.properties?.conditional));
   assert.deepEqual(report.relationships,original);
 });
 
@@ -63,7 +64,7 @@ test('Compare by item and captured digest, reject mismatched scope and time',()=
   const old=structuredClone(current);
   old.extensions['org.awdf.description'].snapshot.files[0].sha256='0'.repeat(64);
   old.components[0].name='Prior client';
-  assert.deepEqual(inspectSetup(current,old).changes.map(c=>c.change).sort(),['added','modified','removed']);
+  assert.deepEqual(inspectSetup(current,old).changes!.map(c=>c.change).sort(),['added','modified','removed']);
   old.metadata.created_at='2099-01-01T00:00:00Z';
   assert.throws(()=>inspectSetup(current,old),/recente/);
   old.workspace.name='Different';
@@ -104,11 +105,11 @@ test('Classify declared and observed changes without exporting config secrets',(
   config.content='model="private-value"\napproval_policy="always"';
   config.sha256='a'.repeat(64);
   const inspection=inspectSetup(current,old,{}, {current:org,previous:{...org,risk_tier:1}});
-  const axis=k=>inspection.materiality.axes.find(a=>a.key===k);
-  assert.equal(axis('model').status,'candidate');
-  assert.equal(axis('control').priority,'risk_review');
-  assert.equal(axis('risk_tier').status,'declared_change');
-  assert.equal(axis('autonomy').status,'unknown');
+  const axis=(k: string)=>inspection.materiality.axes.find(a=>a.key===k);
+  assert.equal(axis('model')!.status,'candidate');
+  assert.equal(axis('control')!.priority,'risk_review');
+  assert.equal(axis('risk_tier')!.status,'declared_change');
+  assert.equal(axis('autonomy')!.status,'unknown');
   assert.doesNotMatch(JSON.stringify(inspection),/private-value/);
   assert.equal(dashboard([inspection,inspection]).setups.length,1);
   assert.throws(()=>inspectSetup(current,old,{}, {current:org,previous:{...org,team:'other'}}));
@@ -124,7 +125,7 @@ test('Install AI-SEF on all client paths and both scopes',()=>{
 test('Real exit codes, agent evidence checks and comparable series only',()=>{
   const dir=temp(),ctx=path.join(dir,'org.json'),runFile=path.join(dir,'run.json');
   fs.writeFileSync(ctx,JSON.stringify({current:org}));
-  const execute=(name,args=[],status=0)=>{
+  const execute=(name: string,args:string[]=[],status=0)=>{
     const out=path.join(dir,name);
     const p=spawnSync(process.execPath,['scripts/ai-sef-benchmark.mts',file,'--context',ctx,'--task','test','--protocol','P1','--out',out,...args,'--',process.execPath,'-e','process.exit('+status+')'],{encoding:'utf8'});
     return {p,s:fs.existsSync(out)?JSON.parse(fs.readFileSync(out, 'utf8')):null};
@@ -155,8 +156,8 @@ test('Graph history is scoped, ordered and respects explicit review provenance',
   const past=structuredClone(current);
   past.metadata.report_id='earlier';
   past.metadata.created_at='2025-01-01T00:00:00Z';
-  const skill=past.components.find(c=>c.kind==='skill');
-  past.components=past.components.filter(c=>c!==skill);
+  const skill=past.components.find((c: Fields)=>c.kind==='skill');
+  past.components=past.components.filter((c: Fields)=>c!==skill);
   assert.deepEqual(orderedHistory(current,[past]),[past,current]);
   assert.throws(()=>orderedHistory(current,[current]));
   assert.throws(()=>orderedHistory(past,[current]));

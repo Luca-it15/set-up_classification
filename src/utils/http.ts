@@ -7,7 +7,7 @@ export async function fetchJson<T = unknown>(url: string, options: RequestInit &
     const value=await response.json();
     if(!response.ok)throw Error(value?.error||`HTTP ${response.status}`);
     return value;
-  } catch(error) {
+  } catch(cause) { const error = cause instanceof Error ? cause : new Error(String(cause));
     if(error.name==='AbortError')throw Error('Richiesta scaduta. I dati inseriti sono conservati; riprova.');
     throw error;
   } finally {clearTimeout(timer);}

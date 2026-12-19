@@ -1,9 +1,10 @@
+import type { Fields } from "../domain.ts";
 import { getLocale, t } from "../i18n/index.ts";
 import { useState } from "react";
 import { dashboard, summarize } from "../evaluator/governance.ts";
 import { download } from "../utils/appUtils.ts";
 
-const mean = (metric, unit) =>
+const mean = (metric: Fields, unit: string) =>
   metric.n
     ? metric.mean.toLocaleString(getLocale(), { maximumFractionDigits: 4 }) +
       " " +
@@ -12,8 +13,8 @@ const mean = (metric, unit) =>
       metric.n +
       ")"
     : "—";
-export function Organization({ active }) {
-  const [records, setRecords] = useState([]);
+export function Organization({ active }: { active: boolean }) {
+  const [records, setRecords] = useState<Fields[]>([]);
   const [pending, setPending] = useState(false);
   const [team, setTeam] = useState("");
   const [error, setError] = useState("");
@@ -39,8 +40,8 @@ export function Organization({ active }) {
   const runs = samples.filter((s) => !team || team === s.organization.team);
   const groups = summarize(runs);
 
-  async function load(e) {
-    const files = [...e.target.files];
+  async function load(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = [...(e.target.files ?? [])];
     e.target.value = "";
     setBusy(true);
     try {
@@ -54,7 +55,8 @@ export function Organization({ active }) {
       setRecords(next);
       setTeam("");
       setError("");
-    } catch (err) {
+    } catch (cause) {
+      const err = cause instanceof Error ? cause : new Error(String(cause));
       setError(err.message);
     } finally {
       setBusy(false);
@@ -67,14 +69,15 @@ export function Organization({ active }) {
           <p className="eyebrow">AI-SEF · {t("Organizzazione")}</p>
           <h1>{t("Setup e risultati per team")}</h1>
           <p>
-            Importa le ispezioni con contesto organizzativo e i benchmark JSON.
-            I dati restano nella scheda fino al ricaricamento.
+            {t(
+              "Importa le ispezioni con contesto organizzativo e i benchmark JSON. I dati restano nella scheda fino al ricaricamento.",
+            )}
           </p>
         </div>
       </header>
       <div className="sef-actions">
         <label>
-          Aggiungi dati{" "}
+          {t("Aggiungi dati")}{" "}
           <input
             type="file"
             multiple
@@ -92,7 +95,7 @@ export function Organization({ active }) {
           {t("Da valutare")} · setup
         </label>
         <label>
-          Team{" "}
+          {t("Team")}{" "}
           <select value={team} onChange={(e) => setTeam(e.target.value)}>
             <option value="">{t("Tutti")}</option>
             {teams.map((t) => (
@@ -123,7 +126,14 @@ export function Organization({ active }) {
           {t("Azzera")}
         </button>
       </div>
-      {error && <p role="alert">Importazione rifiutata · {error}</p>}
+      {error && (
+        <p role="alert">
+          {t("Importazione rifiutata ·")}{" "}
+          {error.startsWith("Campo non valido · ")
+            ? t("Campo non valido") + error.slice("Campo non valido".length)
+            : t(error)}
+        </p>
+      )}
       <div className="sef-metrics">
         {[
           ["Istanze", rows.length],
@@ -146,8 +156,9 @@ export function Organization({ active }) {
       <h2>{t("Ultima ispezione per istanza")}</h2>
       {!rows.length ? (
         <p>
-          Esporta una ispezione dalla scheda AI-SEF dopo aver caricato il
-          contesto del team.
+          {t(
+            "Esporta una ispezione dalla scheda AI-SEF dopo aver caricato il contesto del team.",
+          )}
         </p>
       ) : (
         <div className="sef-scroll">
@@ -188,7 +199,9 @@ export function Organization({ active }) {
                   <td>{r.alerts}</td>
                   <td>
                     {r.next_review || "—"}{" "}
-                    {r.next_review && r.next_review < today ? "· Scaduta" : ""}
+                    {r.next_review && r.next_review < today
+                      ? t("· Scaduta")
+                      : ""}
                   </td>
                 </tr>
               ))}
@@ -221,14 +234,13 @@ export function Organization({ active }) {
           })}
       </div>
       <p>
-        Il successo indica un comando di accettazione concluso con codice zero.
-        Le prove locali sono separate dalle sessioni con eventi nativi. La
-        variazione è in punti percentuali rispetto alla prima serie dello stesso
-        protocollo.
+        {t(
+          "Il successo indica un comando di accettazione concluso con codice zero. Le prove locali sono separate dalle sessioni con eventi nativi. La variazione è in punti percentuali rispetto alla prima serie dello stesso protocollo.",
+        )}
       </p>
       {!groups.length && (
         <p>
-          Importa i risultati prodotti da <code>ai-sef:benchmark</code>.
+          {t("Importa i risultati prodotti da")} <code>ai-sef:benchmark</code>.
         </p>
       )}
       {groups.map(([first, ...rest], i) => (
@@ -237,8 +249,10 @@ export function Organization({ active }) {
             {first.team} · {first.setup_id} · {first.task_family} · {first.task}
           </h3>
           <p>
-            {first.mode === "agent" ? "Sessioni osservate" : "Verifiche locali"}{" "}
-            · {first.tool} · {first.protocol} · comando{" "}
+            {first.mode === "agent"
+              ? t("Sessioni osservate")
+              : t("Verifiche locali")}{" "}
+            · {first.tool} · {first.protocol} {t("· comando")}{" "}
             {first.command_hash.slice(0, 10)}{" "}
             {first.prompt_hash && "· prompt " + first.prompt_hash.slice(0, 10)}
           </p>
@@ -288,9 +302,9 @@ export function Organization({ active }) {
         </section>
       ))}
       <p>
-        Tempi e consumi sono medie dei dati disponibili. Costi, token e tempo di
-        revisione sono dichiarati. Le differenze osservate non dimostrano
-        causalità.
+        {t(
+          "Tempi e consumi sono medie dei dati disponibili. Costi, token e tempo di revisione sono dichiarati. Le differenze osservate non dimostrano causalità.",
+        )}
       </p>
     </section>
   );

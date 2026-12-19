@@ -8,10 +8,10 @@ export const LANGUAGES = [
   {code:'de', label:'Deutsch', locale:'de-DE'},
   {code:'pt', label:'Português', locale:'pt-PT'}
 ];
-export const normalizeLanguage = value => LANGUAGES.some(item=>item.code===value) ? value : 'it';
+export const normalizeLanguage = (value: unknown) => LANGUAGES.some(item=>item.code===value) ? String(value) : 'it';
 let language = 'it';
 const listeners = new Set<() => void>();
-export function setLanguage(value) {
+export function setLanguage(value: unknown) {
   const next = normalizeLanguage(value);
   if (language === next) return;
   language = next;
@@ -19,10 +19,10 @@ export function setLanguage(value) {
 }
 const subscribe = (notify: () => void) => { listeners.add(notify); return () => listeners.delete(notify); };
 export const useLanguage = () => useSyncExternalStore(subscribe, () => language, () => 'it');
-export const getLocale = () => LANGUAGES.find(item=>item.code===language).locale;
+export const getLocale = () => LANGUAGES.find(item=>item.code===language)?.locale??'it-IT';
 // Translate UI catalog entries only. Unknown strings and evidence remain literal.
 export function t(source: string) {
   if (typeof source !== 'string' || language === 'it') return source;
   const index = LANGUAGES.findIndex(item=>item.code===language) - 1;
-  return messages[source]?.[index] || source;
+  return (messages as Record<string,string[]>)[source]?.[index] || source;
 }

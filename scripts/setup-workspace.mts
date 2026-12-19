@@ -3,7 +3,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {DEFAULT_SETTINGS} from '../src/defaultSettings.ts';
 import {CLIENTS,RUNTIME_ROOT} from './install-skill.mts';
-export function initializeWorkspace(tool,workspace,output=path.join(RUNTIME_ROOT,'ai-setup-settings.json')) {
+export function initializeWorkspace(tool: string,workspace: string,output=path.join(RUNTIME_ROOT,'ai-setup-settings.json')) {
   if(!CLIENTS.includes(tool))throw Error('Scegli un tool: codex, claude_code, github_copilot');
   const root=fs.realpathSync(path.resolve(workspace));
   if(!fs.statSync(root).isDirectory())throw Error('Workspace non valido');
@@ -17,4 +17,4 @@ export function initializeWorkspace(tool,workspace,output=path.join(RUNTIME_ROOT
 if(process.argv[1]===fileURLToPath(import.meta.url))try{
   if(!process.argv[3])throw Error('Uso: workspace:init -- tool /workspace [settings.json]. Non sovrascrive configurazioni esistenti.');
   console.log(JSON.stringify(initializeWorkspace(process.argv[2],process.argv[3],process.argv[4]),null,2));
-}catch(error){console.error(error.message);process.exitCode=1;}
+}catch(cause){ const error = cause instanceof Error ? cause : new Error(String(cause)); console.error(error.message);process.exitCode=1;}

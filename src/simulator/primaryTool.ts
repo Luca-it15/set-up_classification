@@ -1,3 +1,4 @@
+import type { Report } from "../domain.ts";
 const referenceToolsExtension = 'ai-setup-classifier.reference-tools';
 const supportedReferenceToolKeys = new Set(['codex', 'claude_code', 'github_copilot']);
 
@@ -7,13 +8,13 @@ export const primaryToolWarnings = {
   unknown: 'PRIMARY_TOOL_COMPONENT_NOT_FOUND'
 };
 
-export function resolvePrimaryTool(report) {
+export function resolvePrimaryTool(report: Report) {
   const data = report?.extensions?.[referenceToolsExtension]?.data;
   const primaryToolIds = Array.isArray(data?.primary_tool_ids)
-    ? data.primary_tool_ids.filter(value => typeof value === 'string' && value.trim())
+    ? data.primary_tool_ids.filter((value: string) => typeof value === 'string' && value.trim())
     : [];
   const primaryToolKeys = Array.isArray(data?.primary_tool_keys)
-    ? data.primary_tool_keys.filter(value => typeof value === 'string' && value.trim())
+    ? data.primary_tool_keys.filter((value: string) => typeof value === 'string' && value.trim())
     : [];
 
   // The simulator needs one selected orchestrator even when the report

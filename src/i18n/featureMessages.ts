@@ -1,3 +1,4 @@
+import type { Report } from "../domain.ts";
 // Italian source keys with English, Spanish, French, German and Portuguese UI copy.
 export const featureMessages = Object.fromEntries(`
 File di istruzioni generato.|Instruction file generated.|Archivo de instrucciones generado.|Fichier d’instructions généré.|Anweisungsdatei erstellt.|Ficheiro de instruções gerado.

@@ -1,3 +1,4 @@
+import type { Fields, ScanFile, Artifact, ReadSource } from "../../src/domain.ts";
 import path from 'node:path';
 
 export const REFERENCE_TOOL_IDS = ['codex', 'claude_code', 'github_copilot'];
@@ -70,18 +71,18 @@ const OPEN_STANDARD_OWNERS = Object.freeze({
   shared_agent_skill: 'agent_skills_standard'
 });
 
-const slash = value => String(value || '').replaceAll('\\', '/').replace(/^\.\//, '');
-const dirname = value => {
+const slash = (value: string) => String(value || '').replaceAll('\\', '/').replace(/^\.\//, '');
+const dirname = (value: string) => {
   const directory = path.posix.dirname(slash(value));
   return directory === '.' ? '' : directory;
 };
-const basename = value => path.posix.basename(slash(value));
-const rootName = file => path.basename(file.workspaceRoot || '').toLowerCase();
-const localPath = file => slash(file.localRelative || file.relative);
-const projectPath = file => slash(file.repositoryRelative || file.localRelative || file.relative);
-const isInToolHome = (file, home, relative) => rootName(file) === home && localPath(file) === relative;
-const isExact = (file, expected) => projectPath(file) === expected;
-const isNested = (file, prefix, suffixPattern) => projectPath(file).startsWith(prefix) && suffixPattern.test(projectPath(file).slice(prefix.length));
+const basename = (value: string) => path.posix.basename(slash(value));
+const rootName = (file: ScanFile) => path.basename(file.workspaceRoot || '').toLowerCase();
+const localPath = (file: ScanFile) => slash(file.localRelative || file.relative);
+const projectPath = (file: ScanFile) => slash(file.repositoryRelative || file.localRelative || file.relative);
+const isInToolHome = (file: ScanFile, home: string, relative: string) => rootName(file) === home && localPath(file) === relative;
+const isExact = (file: ScanFile, expected: string) => projectPath(file) === expected;
+const isNested = (file: ScanFile, prefix: string, suffixPattern: RegExp) => projectPath(file).startsWith(prefix) && suffixPattern.test(projectPath(file).slice(prefix.length));
 
 // GitHub documents support per host and feature. Keep these combinations explicit:
 // a format supported by one IDE or agent surface must not be projected onto its peers.
@@ -144,7 +145,7 @@ const COPILOT_CUSTOM_INSTRUCTION_SURFACES = Object.freeze({
 const artifactDefinitions = [
   {
     id: 'copilot_app_configuration',
-    matches: file => ['.github/github-app.yml', '.github/copilot-desktop.yml'].includes(projectPath(file)),
+    matches: (file: ScanFile) => ['.github/github-app.yml', '.github/copilot-desktop.yml'].includes(projectPath(file)),
     canonicalOwner: 'github_copilot', recognizedBy: ['github_copilot'], confidence: .99,
     kind: 'configuration', subtype: 'copilot_app_configuration', category: 'tool_integrations',
     enforcement: 'client-enforced-after-approval', scope: 'repository', surfaces: ['copilot-app'],
@@ -152,28 +153,28 @@ const artifactDefinitions = [
   },
   {
     id: 'shared_agent_skill',
-    matches: file => /^\.agents\/skills\/.+/.test(projectPath(file)) || (rootName(file) === '.agents' && /^skills\/.+/.test(localPath(file))),
+    matches: (file: ScanFile) => /^\.agents\/skills\/.+/.test(projectPath(file)) || (rootName(file) === '.agents' && /^skills\/.+/.test(localPath(file))),
     canonicalOwner: null, recognizedBy: ['codex', 'github_copilot'], confidence: .82,
     kind: 'configuration', subtype: 'agent_skill_artifact', category: 'skills',
     enforcement: 'advisory', scope: 'artifact-dependent', surfaces: ['codex-cli', 'codex-ide', 'copilot-cli', 'copilot-app']
   },
   {
     id: 'copilot_user_instructions',
-    matches: file => isInToolHome(file, '.copilot', 'copilot-instructions.md'),
+    matches: (file: ScanFile) => isInToolHome(file, '.copilot', 'copilot-instructions.md'),
     canonicalOwner: 'github_copilot', recognizedBy: ['github_copilot'], confidence: .99,
     kind: 'document', subtype: 'copilot_user_instructions', category: 'behavior_contract',
     enforcement: 'advisory', scope: 'user', surfaces: ['copilot-cli']
   },
   {
     id: 'copilot_user_path_instructions',
-    matches: file => rootName(file) === '.copilot' && /^instructions\/.+\.instructions\.md$/.test(localPath(file)),
+    matches: (file: ScanFile) => rootName(file) === '.copilot' && /^instructions\/.+\.instructions\.md$/.test(localPath(file)),
     canonicalOwner: 'github_copilot', recognizedBy: ['github_copilot'], confidence: .99,
     kind: 'document', subtype: 'copilot_user_path_instructions', category: 'behavior_contract',
     enforcement: 'advisory', scope: 'user-path-selector', surfaces: ['copilot-cli'], validator: 'copilot_optional_frontmatter'
   },
   {
     id: 'copilot_user_settings',
-    matches: file => isInToolHome(file, '.copilot', 'settings.json'),
+    matches: (file: ScanFile) => isInToolHome(file, '.copilot', 'settings.json'),
     canonicalOwner: 'github_copilot', recognizedBy: ['github_copilot'], confidence: .99,
     kind: 'configuration', subtype: 'copilot_user_settings', category: 'tool_integrations',
     enforcement: 'client-enforced', scope: 'user', surfaces: ['copilot-cli'], validator: 'json'
@@ -186,21 +187,21 @@ const artifactDefinitions = [
   },
   {
     id: 'copilot_user_hook',
-    matches: file => rootName(file) === '.copilot' && /^hooks\/.+\.json$/.test(localPath(file)),
+    matches: (file: ScanFile) => rootName(file) === '.copilot' && /^hooks\/.+\.json$/.test(localPath(file)),
     canonicalOwner: 'github_copilot', recognizedBy: ['github_copilot'], confidence: .95,
     kind: 'configuration', subtype: 'copilot_user_hook', category: 'behavior_contract',
     enforcement: 'deterministic-hook', scope: 'user', surfaces: ['copilot-cli'], validator: 'copilot_hook'
   },
   {
     id: 'copilot_user_mcp_configuration',
-    matches: file => isInToolHome(file, '.copilot', 'mcp-config.json'),
+    matches: (file: ScanFile) => isInToolHome(file, '.copilot', 'mcp-config.json'),
     canonicalOwner: 'github_copilot', recognizedBy: ['github_copilot'], confidence: .95,
     kind: 'configuration', subtype: 'copilot_mcp_configuration', category: 'tool_integrations',
     enforcement: 'client-enforced', scope: 'user', surfaces: ['copilot-cli'], validator: 'json'
   },
   {
     id: 'copilot_setup_workflow',
-    matches: file => isExact(file, '.github/workflows/copilot-setup-steps.yml'),
+    matches: (file: ScanFile) => isExact(file, '.github/workflows/copilot-setup-steps.yml'),
     canonicalOwner: 'github_copilot', recognizedBy: ['github_copilot'], confidence: .99,
     kind: 'workflow', subtype: 'copilot_setup_workflow', category: 'tool_integrations',
     enforcement: 'setup', scope: 'copilot-cloud-agent', surfaces: ['copilot-cloud-agent', 'copilot-code-review-fallback'], validator: 'copilot_setup',
@@ -208,7 +209,7 @@ const artifactDefinitions = [
   },
   {
     id: 'copilot_code_review_workflow',
-    matches: file => isExact(file, '.github/workflows/copilot-code-review.yml'),
+    matches: (file: ScanFile) => isExact(file, '.github/workflows/copilot-code-review.yml'),
     canonicalOwner: 'github_copilot', recognizedBy: ['github_copilot'], confidence: .99,
     kind: 'workflow', subtype: 'copilot_code_review_workflow', category: 'tool_integrations',
     enforcement: 'setup', scope: 'copilot-code-review', surfaces: ['copilot-code-review'],
@@ -216,21 +217,21 @@ const artifactDefinitions = [
   },
   {
     id: 'copilot_path_instructions',
-    matches: file => isNested(file, '.github/instructions/', /\.instructions\.md$/),
+    matches: (file: ScanFile) => isNested(file, '.github/instructions/', /\.instructions\.md$/),
     canonicalOwner: 'github_copilot', recognizedBy: ['github_copilot'], confidence: .99,
     kind: 'document', subtype: 'copilot_path_instructions', category: 'behavior_contract',
     enforcement: 'advisory', scope: 'path-selector', surfaces: COPILOT_CUSTOM_INSTRUCTION_SURFACES.pathSpecific, validator: 'copilot_frontmatter'
   },
   {
     id: 'copilot_repository_instructions',
-    matches: file => isExact(file, '.github/copilot-instructions.md'),
+    matches: (file: ScanFile) => isExact(file, '.github/copilot-instructions.md'),
     canonicalOwner: 'github_copilot', recognizedBy: ['github_copilot'], confidence: .99,
     kind: 'document', subtype: 'copilot_repository_instructions', category: 'behavior_contract',
     enforcement: 'advisory', scope: 'repository', surfaces: COPILOT_CUSTOM_INSTRUCTION_SURFACES.repositoryWide
   },
   {
     id: 'copilot_repository_settings',
-    matches: file => /^\.github\/copilot\/settings(?:\.local)?\.json$/.test(projectPath(file)),
+    matches: (file: ScanFile) => /^\.github\/copilot\/settings(?:\.local)?\.json$/.test(projectPath(file)),
     canonicalOwner: 'github_copilot', recognizedBy: ['github_copilot'], confidence: .99,
     kind: 'configuration', subtype: 'copilot_settings', category: 'tool_integrations',
     enforcement: 'client-enforced', scope: 'repository', surfaces: ['copilot-cli'], validator: 'json'
@@ -243,28 +244,28 @@ const artifactDefinitions = [
   },
   {
     id: 'copilot_hook',
-    matches: file => isNested(file, '.github/hooks/', /\.json$/),
+    matches: (file: ScanFile) => isNested(file, '.github/hooks/', /\.json$/),
     canonicalOwner: 'github_copilot', recognizedBy: ['github_copilot'], confidence: .93,
     kind: 'configuration', subtype: 'copilot_hook', category: 'tool_integrations',
     enforcement: 'deterministic-hook', scope: 'repository', surfaces: ['copilot-cli', 'copilot-cloud-agent'], validator: 'copilot_hook'
   },
   {
     id: 'copilot_agent',
-    matches: file => /^\.github\/agents\/.+\.agent\.md$/.test(projectPath(file)),
+    matches: (file: ScanFile) => /^\.github\/agents\/.+\.agent\.md$/.test(projectPath(file)),
     canonicalOwner: 'github_copilot', recognizedBy: ['github_copilot'], confidence: .92,
     kind: 'agent', subtype: 'copilot_custom_agent', category: 'custom_agents',
     enforcement: 'capability-filter', scope: 'named-agent', surfaces: ['copilot-cli', 'copilot-cloud-agent'], validator: 'copilot_agent_frontmatter'
   },
   {
     id: 'copilot_skill',
-    matches: file => /^\.github\/skills\/.+/.test(projectPath(file)),
+    matches: (file: ScanFile) => /^\.github\/skills\/.+/.test(projectPath(file)),
     canonicalOwner: null, recognizedBy: ['github_copilot'], confidence: .82,
     kind: 'configuration', subtype: 'agent_skill_artifact', category: 'skills',
     enforcement: 'advisory', scope: 'artifact-dependent', surfaces: ['copilot-cli', 'copilot-cloud-agent']
   },
   {
     id: 'claude_project_settings',
-    matches: file => /^\.claude\/settings(?:\.local)?\.json$/.test(projectPath(file)) || (rootName(file) === '.claude' && /^settings(?:\.local)?\.json$/.test(localPath(file))),
+    matches: (file: ScanFile) => /^\.claude\/settings(?:\.local)?\.json$/.test(projectPath(file)) || (rootName(file) === '.claude' && /^settings(?:\.local)?\.json$/.test(localPath(file))),
     canonicalOwner: 'claude_code', recognizedBy: ['claude_code'], confidence: .99,
     kind: 'configuration', subtype: 'claude_settings', category: 'tool_integrations',
     enforcement: 'client-enforced', scope: 'directory-layer', surfaces: ['claude-code'], validator: 'json'
@@ -283,105 +284,105 @@ const artifactDefinitions = [
   },
   {
     id: 'claude_rule',
-    matches: file => /^\.claude\/rules\/.+\.md$/.test(projectPath(file)) || (rootName(file) === '.claude' && /^rules\/.+\.md$/.test(localPath(file))),
+    matches: (file: ScanFile) => /^\.claude\/rules\/.+\.md$/.test(projectPath(file)) || (rootName(file) === '.claude' && /^rules\/.+\.md$/.test(localPath(file))),
     canonicalOwner: 'claude_code', recognizedBy: ['claude_code'], confidence: .99,
     kind: 'document', subtype: 'claude_scoped_rule', category: 'behavior_contract',
     enforcement: 'advisory', scope: 'global-or-path-selector', surfaces: ['claude-code'], validator: 'claude_frontmatter'
   },
   {
     id: 'claude_local_memory',
-    matches: file => basename(localPath(file)) === 'CLAUDE.local.md',
+    matches: (file: ScanFile) => basename(localPath(file)) === 'CLAUDE.local.md',
     canonicalOwner: 'claude_code', recognizedBy: ['claude_code'], confidence: .99,
     kind: 'document', subtype: 'claude_local_instructions', category: 'behavior_contract',
     enforcement: 'advisory', scope: 'directory-and-descendants', surfaces: ['claude-code']
   },
   {
     id: 'claude_dot_directory_memory',
-    matches: file => projectPath(file) === '.claude/CLAUDE.md' || isInToolHome(file, '.claude', 'CLAUDE.md'),
+    matches: (file: ScanFile) => projectPath(file) === '.claude/CLAUDE.md' || isInToolHome(file, '.claude', 'CLAUDE.md'),
     canonicalOwner: 'claude_code', recognizedBy: ['claude_code', 'github_copilot'], confidence: .97,
     kind: 'document', subtype: 'claude_instructions', category: 'behavior_contract',
     enforcement: 'advisory', scope: 'directory-and-descendants', surfaces: ['claude-code', ...COPILOT_CUSTOM_INSTRUCTION_SURFACES.claudeDotDirectoryMd]
   },
   {
     id: 'claude_memory',
-    matches: file => basename(localPath(file)) === 'CLAUDE.md',
+    matches: (file: ScanFile) => basename(localPath(file)) === 'CLAUDE.md',
     canonicalOwner: 'claude_code', recognizedBy: ['claude_code', 'github_copilot'], confidence: .9,
     kind: 'document', subtype: 'claude_instructions', category: 'behavior_contract',
     enforcement: 'advisory', scope: 'directory-and-descendants', surfaces: ['claude-code', ...COPILOT_CUSTOM_INSTRUCTION_SURFACES.rootClaudeMd]
   },
   {
     id: 'claude_skill',
-    matches: file => /^\.claude\/skills\/.+/.test(projectPath(file)) || (rootName(file) === '.claude' && /^skills\/.+/.test(localPath(file))),
+    matches: (file: ScanFile) => /^\.claude\/skills\/.+/.test(projectPath(file)) || (rootName(file) === '.claude' && /^skills\/.+/.test(localPath(file))),
     canonicalOwner: null, recognizedBy: ['claude_code', 'github_copilot'], confidence: .82,
     kind: 'configuration', subtype: 'agent_skill_artifact', category: 'skills',
     enforcement: 'advisory', scope: 'artifact-dependent', surfaces: ['claude-code', 'copilot-cli-subset']
   },
   {
     id: 'claude_agent',
-    matches: file => /^\.claude\/agents\/.+/.test(projectPath(file)) || (rootName(file) === '.claude' && /^agents\/.+/.test(localPath(file))),
+    matches: (file: ScanFile) => /^\.claude\/agents\/.+/.test(projectPath(file)) || (rootName(file) === '.claude' && /^agents\/.+/.test(localPath(file))),
     canonicalOwner: 'claude_code', recognizedBy: ['claude_code', 'github_copilot'], confidence: .82,
     kind: 'agent', subtype: 'claude_custom_agent', category: 'custom_agents',
     enforcement: 'capability-filter', scope: 'named-agent', surfaces: ['claude-code', 'copilot-cli-subset']
   },
   {
     id: 'claude_extension',
-    matches: file => /^\.claude\/(?:commands|output-styles)\/.+/.test(projectPath(file)) || (rootName(file) === '.claude' && /^(?:commands|output-styles)\/.+/.test(localPath(file))),
+    matches: (file: ScanFile) => /^\.claude\/(?:commands|output-styles)\/.+/.test(projectPath(file)) || (rootName(file) === '.claude' && /^(?:commands|output-styles)\/.+/.test(localPath(file))),
     canonicalOwner: 'claude_code', recognizedBy: ['claude_code'], confidence: .82,
     kind: 'configuration', subtype: 'claude_extension', category: 'tool_integrations',
     enforcement: 'advisory', scope: 'artifact-dependent', surfaces: ['claude-code']
   },
   {
     id: 'codex_project_config',
-    matches: file => projectPath(file) === '.codex/config.toml' || isInToolHome(file, '.codex', 'config.toml'),
+    matches: (file: ScanFile) => projectPath(file) === '.codex/config.toml' || isInToolHome(file, '.codex', 'config.toml'),
     canonicalOwner: 'codex', recognizedBy: ['codex'], confidence: .99,
     kind: 'configuration', subtype: 'codex_configuration', category: 'tool_integrations',
     enforcement: 'client-enforced', scope: 'config-layer', surfaces: ['codex-cli', 'codex-ide']
   },
   {
     id: 'codex_execution_rule',
-    matches: file => /^\.codex\/rules\/.+\.rules$/.test(projectPath(file)) || (isInToolHome(file, '.codex', localPath(file)) && /^rules\/.+\.rules$/.test(localPath(file))),
+    matches: (file: ScanFile) => /^\.codex\/rules\/.+\.rules$/.test(projectPath(file)) || (isInToolHome(file, '.codex', localPath(file)) && /^rules\/.+\.rules$/.test(localPath(file))),
     canonicalOwner: 'codex', recognizedBy: ['codex'], confidence: .99,
     kind: 'configuration', subtype: 'codex_execution_policy', category: 'behavior_contract',
     enforcement: 'client-enforced', scope: 'config-layer', surfaces: ['codex-cli', 'codex-ide'], validator: 'codex_rules'
   },
   {
     id: 'codex_managed_requirements',
-    matches: file => isInToolHome(file, '.codex', 'requirements.toml'),
+    matches: (file: ScanFile) => isInToolHome(file, '.codex', 'requirements.toml'),
     canonicalOwner: 'codex', recognizedBy: ['codex'], confidence: .99,
     kind: 'configuration', subtype: 'codex_managed_requirements', category: 'behavior_contract',
     enforcement: 'client-enforced', scope: 'managed-config-layer', surfaces: ['codex-cli', 'codex-ide'], validator: 'codex_rules'
   },
   {
     id: 'codex_agents_override',
-    matches: file => basename(localPath(file)) === 'AGENTS.override.md',
+    matches: (file: ScanFile) => basename(localPath(file)) === 'AGENTS.override.md',
     canonicalOwner: 'codex', recognizedBy: ['codex'], confidence: .97,
     kind: 'document', subtype: 'codex_instruction_override', category: 'behavior_contract',
     enforcement: 'advisory', scope: 'directory-and-descendants', surfaces: ['codex-cli', 'codex-ide', 'codex-cloud']
   },
   {
     id: 'codex_global_agents',
-    matches: file => isInToolHome(file, '.codex', 'AGENTS.md'),
+    matches: (file: ScanFile) => isInToolHome(file, '.codex', 'AGENTS.md'),
     canonicalOwner: 'codex', recognizedBy: ['codex'], confidence: .97,
     kind: 'document', subtype: 'codex_global_instructions', category: 'behavior_contract',
     enforcement: 'advisory', scope: 'user', surfaces: ['codex-cli', 'codex-ide', 'codex-cloud']
   },
   {
     id: 'agents_instructions',
-    matches: file => basename(localPath(file)) === 'AGENTS.md',
+    matches: (file: ScanFile) => basename(localPath(file)) === 'AGENTS.md',
     canonicalOwner: null, recognizedBy: ['codex', 'github_copilot'], confidence: .55,
     kind: 'document', subtype: 'shared_agent_instructions', category: 'behavior_contract',
     enforcement: 'advisory', scope: 'directory-and-descendants', surfaces: ['codex', ...COPILOT_CUSTOM_INSTRUCTION_SURFACES.agentsMd]
   },
   {
     id: 'shared_mcp_configuration',
-    matches: file => basename(localPath(file)) === '.mcp.json',
+    matches: (file: ScanFile) => basename(localPath(file)) === '.mcp.json',
     canonicalOwner: null, recognizedBy: ['claude_code', 'github_copilot'], confidence: .45,
     kind: 'configuration', subtype: 'shared_mcp_configuration', category: 'tool_integrations',
     enforcement: 'client-enforced-after-approval', scope: 'project', surfaces: ['claude-code', 'copilot-cli'], validator: 'json'
   },
   {
     id: 'copilot_mcp_configuration',
-    matches: file => isExact(file, '.github/mcp.json'),
+    matches: (file: ScanFile) => isExact(file, '.github/mcp.json'),
     canonicalOwner: 'github_copilot', recognizedBy: ['github_copilot'], confidence: .95,
     kind: 'configuration', subtype: 'copilot_mcp_configuration', category: 'tool_integrations',
     enforcement: 'client-enforced', scope: 'repository', surfaces: ['copilot-cli'], validator: 'json'
@@ -415,7 +416,7 @@ const precedenceByFormat = Object.freeze({
   copilot_mcp_configuration: 'copilot_cli_runtime_dependent'
 });
 
-function recognitionSurfaces(definition, toolId, artifact) {
+function recognitionSurfaces(definition: Fields, toolId: string, artifact: Artifact) {
   if (definition.id === 'shared_agent_skill' && toolId === 'github_copilot') return ['copilot-cli', 'copilot-app'];
   if (definition.id === 'agents_instructions') {
     if (toolId === 'codex') return ['codex-cli', 'codex-ide', 'codex-cloud'];
@@ -431,17 +432,17 @@ function recognitionSurfaces(definition, toolId, artifact) {
   if (toolId === 'github_copilot' && definition.id === 'claude_dot_directory_memory') return COPILOT_CUSTOM_INSTRUCTION_SURFACES.claudeDotDirectoryMd;
   if (toolId === 'github_copilot' && ['claude_settings_hooks', 'claude_skill', 'claude_agent'].includes(definition.id)) return ['copilot-cli-subset'];
   if (toolId === 'claude_code') return ['claude-code'];
-  if (toolId === 'codex') return definition.surfaces.filter(surface => surface.startsWith('codex'));
+  if (toolId === 'codex') return definition.surfaces.filter((surface: string) => surface.startsWith('codex'));
   return definition.surfaces;
 }
 
-function canonicalNamespace(definition) {
-  return OPEN_STANDARD_OWNERS[definition.id]
-    || OWNER_NAMESPACES[definition.canonicalOwner]
+function canonicalNamespace(definition: Fields) {
+  return OPEN_STANDARD_OWNERS[definition.id as keyof typeof OPEN_STANDARD_OWNERS]
+    || OWNER_NAMESPACES[definition.canonicalOwner as keyof typeof OWNER_NAMESPACES]
     || 'workspace_defined';
 }
 
-function scopeBinding(definition, artifact, surface) {
+function scopeBinding(definition: Fields, artifact: Artifact, surface: string) {
   const toolHome = ['.codex', '.claude', '.copilot'].includes(rootName(artifact.file));
   const sourceLayer = definition.scope.includes('managed') ? 'managed'
     : definition.id === 'claude_local_memory' || localPath(artifact.file).includes('.local.') ? 'local'
@@ -468,15 +469,16 @@ function scopeBinding(definition, artifact, surface) {
   return { sourceLayer, filesystemSelector, subject, temporalActivation };
 }
 
-function enforcementBinding(definition) {
-  const normalized = {
+function enforcementBinding(definition: Fields) {
+  const enforcement:Record<string,string[]> = {
     advisory: ['advisory_context', 'model_context', 'non_deterministic'],
     'client-enforced': ['client_policy', 'client_interpreter', 'client_scoped'],
     'client-enforced-after-approval': ['client_policy', 'client_interpreter_after_approval', 'client_scoped'],
     'deterministic-hook': ['runtime_hook', 'hook_runner', 'event_scoped'],
     setup: ['environment_setup', 'workflow_runner', 'attempt_only'],
     'capability-filter': ['capability_filter', 'agent_tool_allowlist', 'client_scoped']
-  }[definition.enforcement] || ['none', 'none', 'none'];
+  };
+  const normalized=enforcement[definition.enforcement] || ['none', 'none', 'none'];
   return { class: normalized[0], mechanism: normalized[1], guarantee: normalized[2] };
 }
 
@@ -539,7 +541,7 @@ const SOURCE_BY_FORMAT = Object.freeze({
   copilot_mcp_configuration: OFFICIAL_SOURCES.copilot_mcp
 });
 
-function officialSource(definition, toolId, artifact) {
+function officialSource(definition: Fields, toolId: string, artifact: Artifact) {
   if (toolId === 'github_copilot' && (definition.id.startsWith('claude_') || definition.id === 'agents_instructions')) {
     if (definition.id === 'claude_dot_directory_memory' || (definition.id === 'claude_memory' && projectPath(artifact.file) !== 'CLAUDE.md')) {
       return OFFICIAL_SOURCES.copilot_cli_instructions;
@@ -553,31 +555,31 @@ function officialSource(definition, toolId, artifact) {
   if (definition.id === 'shared_mcp_configuration') {
     return toolId === 'claude_code' ? OFFICIAL_SOURCES.claude_mcp : OFFICIAL_SOURCES.copilot_mcp;
   }
-  return SOURCE_BY_FORMAT[definition.id] || AI_TOOL_PROFILES[toolId]?.documentation[0] || null;
+  return SOURCE_BY_FORMAT[definition.id as keyof typeof SOURCE_BY_FORMAT] || AI_TOOL_PROFILES[toolId as keyof typeof AI_TOOL_PROFILES]?.documentation[0] || null;
 }
 
-function precedenceFor(definition, toolId, surface) {
+function precedenceFor(definition: Fields, toolId: string, surface: string) {
   if (toolId === 'github_copilot' && definition.enforcement === 'advisory' && ['copilot_cli', 'copilot_cli_subset'].includes(surface)) {
     return 'combine_applicable_sources_no_general_precedence_duplicates_removed_disabled_files_excluded';
   }
   if (toolId === 'github_copilot' && definition.enforcement === 'advisory' && (surface.startsWith('copilot_chat_') || surface.startsWith('copilot_cloud_agent_') || surface.startsWith('copilot_code_review_'))) {
     return 'surface_specific_personal_then_path_then_repository_then_agent_then_organization_where_supported';
   }
-  return precedenceByFormat[definition.id] || 'artifact_or_surface_dependent';
+  return precedenceByFormat[definition.id as keyof typeof precedenceByFormat] || 'artifact_or_surface_dependent';
 }
 
-function recognitionMode(definition, toolId) {
+function recognitionMode(definition: Fields, toolId: string) {
   if (!definition.canonicalOwner) return 'native';
   return toolId === definition.canonicalOwner ? 'native' : 'compatibility';
 }
 
-function lifecycleFor(artifact, support, applicability) {
+function lifecycleFor(artifact: Artifact, support: string, applicability: string) {
   const stages = [{ stage: 'detected', status: 'observed', evidence: [`path:${artifact.path}`] }];
   if (artifact.syntaxStatus === 'valid') stages.push({ stage: 'syntax_valid', status: 'observed', evidence: ['static_validator'] });
   if (artifact.syntaxStatus === 'valid' && support === 'supported') stages.push({ stage: 'surface_supported', status: 'observed', evidence: ['official_documentation'] });
   if (artifact.syntaxStatus === 'valid' && support === 'supported' && applicability === 'applicable') stages.push({ stage: 'applicable', status: 'observed', evidence: [`authorized_scope:${artifact.path}`] });
   return {
-    highestEvidencedStage: stages.at(-1).stage,
+    highestEvidencedStage: stages[stages.length-1].stage,
     stages,
     loaded: 'unverified',
     matched: 'unverified',
@@ -586,8 +588,8 @@ function lifecycleFor(artifact, support, applicability) {
   };
 }
 
-function buildRecognitionBindings(definition, artifact) {
-  return artifact.recognizedToolIds.flatMap(toolId => recognitionSurfaces(definition, toolId, artifact).map(rawSurface => {
+function buildRecognitionBindings(definition: Fields, artifact: Artifact) {
+  return artifact.recognizedToolIds.flatMap((toolId: string) => recognitionSurfaces(definition, toolId, artifact).map((rawSurface: string) => {
     const surface = rawSurface.replaceAll('-', '_');
     const mode = definition.id === 'agents_instructions' && toolId === 'claude_code' && artifact.importedBy?.length ? 'explicit_import' : recognitionMode(definition, toolId);
     const support = mode === 'compatibility' && surface.includes('subset') ? 'conditional' : 'supported';
@@ -624,20 +626,20 @@ function buildRecognitionBindings(definition, artifact) {
   }));
 }
 
-function frontmatter(text) {
+function frontmatter(text: string) {
   const match = String(text || '').match(/^---\s*\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
   return match ? { present: true, value: match[1], closed: true } : { present: /^---\s*\r?\n/.test(String(text || '')), value: '', closed: false };
 }
 
-function scalarFromFrontmatter(value, key) {
+function scalarFromFrontmatter(value: string, key: string) {
   const match = value.match(new RegExp(`^${key}:[ \\t]*(.*?)[ \\t]*$`, 'mi'));
   if (!match) return null;
   return match[1].replace(/^['"]|['"]$/g, '').trim();
 }
 
-function listFromFrontmatter(value, key) {
+function listFromFrontmatter(value: string, key: string) {
   const inline = scalarFromFrontmatter(value, key);
-  if (inline && inline !== '[]') return inline.replace(/^\[|\]$/g, '').split(',').map(item => item.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean);
+  if (inline && inline !== '[]') return inline.replace(/^\[|\]$/g, '').split(',').map((item: string) => item.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean);
   const lines = value.split(/\r?\n/);
   const start = lines.findIndex(line => new RegExp(`^${key}:\\s*$`, 'i').test(line));
   if (start < 0) return [];
@@ -650,7 +652,7 @@ function listFromFrontmatter(value, key) {
   return items;
 }
 
-function stripJsonComments(text) {
+function stripJsonComments(text: string) {
   let result = '';
   let inString = false;
   let quote = '';
@@ -711,7 +713,7 @@ function stripJsonComments(text) {
   return normalized;
 }
 
-function validateJson(text, artifact, diagnostics, { requireHookVersion = false, allowJsonc = false } = {}) {
+function validateJson(text: string, artifact: Artifact, diagnostics: Fields[], { requireHookVersion = false, allowJsonc = false } = {}) {
   try {
     const value = JSON.parse(allowJsonc ? stripJsonComments(text) : text);
     if (requireHookVersion && (value?.version !== 1 || !value.hooks || typeof value.hooks !== 'object' || Array.isArray(value.hooks) || !Object.keys(value.hooks).length)) {
@@ -719,13 +721,13 @@ function validateJson(text, artifact, diagnostics, { requireHookVersion = false,
       return { syntaxStatus: 'invalid' };
     }
     return { syntaxStatus: 'valid' };
-  } catch (error) {
+  } catch (cause) { const error = cause instanceof Error ? cause : new Error(String(cause));
     diagnostics.push({ code: 'invalid_vendor_json', severity: 'high', toolId: artifact.canonicalToolId, paths: [artifact.path], message: `JSON non valido in ${artifact.path}: ${error.message}` });
     return { syntaxStatus: 'invalid' };
   }
 }
 
-function validateCopilotSetup(text, artifact, diagnostics) {
+function validateCopilotSetup(text: string, artifact: Artifact, diagnostics: Fields[]) {
   const lines = String(text || '').split(/\r?\n/);
   const problems = [];
   if (lines.some(line => /^\t+/.test(line))) problems.push('indentazione con tab non supportata');
@@ -754,7 +756,7 @@ function validateCopilotSetup(text, artifact, diagnostics) {
   return { syntaxStatus: 'invalid', validationErrors: [...new Set(problems)] };
 }
 
-function validateArtifact(definition, artifact, text, diagnostics) {
+function validateArtifact(definition: Fields, artifact: Artifact, text: string, diagnostics: Fields[]) {
   if (definition.validator === 'json') return validateJson(text, artifact, diagnostics, { allowJsonc: ['copilot_repository_settings', 'copilot_user_settings'].includes(definition.id) });
   if (definition.validator === 'copilot_hook') return validateJson(text, artifact, diagnostics, { requireHookVersion: true, allowJsonc: true });
   if (definition.validator === 'copilot_setup') return validateCopilotSetup(text, artifact, diagnostics);
@@ -809,7 +811,7 @@ function validateArtifact(definition, artifact, text, diagnostics) {
   return { syntaxStatus: 'valid' };
 }
 
-function packageSignals(files, readText, diagnostics) {
+function packageSignals(files: ScanFile[], readText: ReadSource, diagnostics: Fields[]) {
   const packages = files.filter(file => basename(localPath(file)) === 'package.json');
   const known = new Map([
     ['@openai/codex', 'codex'],
@@ -829,7 +831,7 @@ function packageSignals(files, readText, diagnostics) {
   return signals;
 }
 
-function caseNearMisses(files) {
+function caseNearMisses(files: ScanFile[]) {
   const expected = [
     'AGENTS.md', 'AGENTS.override.md', 'CLAUDE.md', 'CLAUDE.local.md',
     'copilot-instructions.md', '.github/copilot-instructions.md', '.github/workflows/copilot-setup-steps.yml', '.github/workflows/copilot-code-review.yml'
@@ -845,12 +847,12 @@ function caseNearMisses(files) {
   });
 }
 
-function applyInstructionSemantics(artifacts, diagnostics) {
+function applyInstructionSemantics(artifacts: Artifact[], diagnostics: Fields[]) {
   const byPath = new Map<string, { format: string; activation: string }>(artifacts.map(artifact => [artifact.path, artifact]));
   for (const artifact of artifacts.filter(item => item.format === 'codex_agents_override')) {
     const regularPath = `${dirname(artifact.path) ? `${dirname(artifact.path)}/` : ''}AGENTS.md`;
     const regular = byPath.get(regularPath);
-    if (['agents_instructions', 'codex_global_agents'].includes(regular?.format) && artifact.readable && artifact.hasMeaningfulContent) regular.activation = 'shadowed_by_override';
+    if (regular && ['agents_instructions', 'codex_global_agents'].includes(regular?.format) && artifact.readable && artifact.hasMeaningfulContent) regular.activation = 'shadowed_by_override';
     if (artifact.readable && !artifact.hasMeaningfulContent) diagnostics.push({ code: 'empty_codex_agents_override', severity: 'medium', toolId: 'codex', paths: [artifact.path], message: 'AGENTS.override.md è vuoto: Codex cerca il primo file di istruzioni non vuoto, quindi AGENTS.md non viene considerato oscurato.' });
   }
   const byWorkspace = new Map();
@@ -860,8 +862,8 @@ function applyInstructionSemantics(artifacts, diagnostics) {
     byWorkspace.get(key).push(artifact);
   }
   for (const candidates of byWorkspace.values()) {
-    const rootMemory = candidates.find(item => projectPath(item.file) === 'CLAUDE.md');
-    const dotMemory = candidates.find(item => projectPath(item.file) === '.claude/CLAUDE.md');
+    const rootMemory = candidates.find((item: Fields) => projectPath(item.file) === 'CLAUDE.md');
+    const dotMemory = candidates.find((item: Fields) => projectPath(item.file) === '.claude/CLAUDE.md');
     if (rootMemory && dotMemory) {
       rootMemory.conflictsWith.push(dotMemory.artifactPath);
       dotMemory.conflictsWith.push(rootMemory.artifactPath);
@@ -878,7 +880,7 @@ function applyInstructionSemantics(artifacts, diagnostics) {
   }
 }
 
-function candidateFromSharedArtifacts(artifacts, toolId) {
+function candidateFromSharedArtifacts(artifacts: Artifact[], toolId: string) {
   const matches = artifacts.filter(artifact => artifact.attributionMode === 'shared' && artifact.syntaxStatus !== 'invalid' && artifact.recognizedToolIds.includes(toolId));
   if (!matches.length) return null;
   return { tool_id: toolId, confidence: Math.max(...matches.map(item => item.confidence)), evidence_paths: [...new Set(matches.map(item => item.path))].sort(), reason: 'shared_compatibility_only' };
@@ -886,7 +888,7 @@ function candidateFromSharedArtifacts(artifacts, toolId) {
 
 // Catalog membership is a setup entrypoint. An arbitrary SKILL.md elsewhere
 // still needs an explicit instruction/configuration reference.
-export function setupSkillOwner(file) {
+export function setupSkillOwner(file: ScanFile) {
   const project = projectPath(file), local = localPath(file);
   if (!/(?:^|\/)SKILL\.md$/.test(local)) return null;
   if (/^\.claude\/skills\/.+\/SKILL\.md$/.test(project) || (rootName(file) === '.claude' && /^skills\/.+\/SKILL\.md$/.test(local))) return 'claude_code';
@@ -895,7 +897,7 @@ export function setupSkillOwner(file) {
   return null;
 }
 
-export function setupSkillOwners(file) {
+export function setupSkillOwners(file: ScanFile) {
   const owner = setupSkillOwner(file);
   if (!owner) return [];
   const shared = /^\.agents\/skills\//.test(projectPath(file)) || (rootName(file) === '.agents' && /^skills\//.test(localPath(file)));
@@ -903,7 +905,7 @@ export function setupSkillOwners(file) {
 }
 
 // Agents, workflows and alternate Markdown instruction formats remain linked-only.
-export function isSetupDescriptionSeed(file) {
+export function isSetupDescriptionSeed(file: ScanFile) {
   if (setupSkillOwner(file)) return true;
   if (/^(?:AGENTS|CLAUDE)\.md$/i.test(path.basename(file.localRelative))) return true;
   const definition = artifactDefinitions.find(candidate => candidate.matches(file));
@@ -911,10 +913,10 @@ export function isSetupDescriptionSeed(file) {
   return definition?.kind === 'configuration' && definition.id !== 'claude_extension' && !/\.(md|mdx)$/i.test(file.localRelative) && !['skills', 'custom_agents'].includes(definition.category);
 }
 
-export function analyzeAiToolSetup(files, { readText, explicitTool = 'auto', directories = [] }: { readText?: (file) => string; explicitTool?: string; directories?: { relative: string; absolute?: string }[] } = {}) {
+export function analyzeAiToolSetup(files: ScanFile[], { readText, explicitTool = 'auto', directories = [] }: { readText?: (file: ScanFile) => string; explicitTool?: string; directories?: { relative: string; absolute?: string }[] } = {}) {
   if (typeof readText !== 'function') throw new TypeError('analyzeAiToolSetup richiede readText(file).');
-  const diagnostics = caseNearMisses(files);
-  const artifacts = [];
+  const diagnostics: Fields[] = caseNearMisses(files);
+  const artifacts: Artifact[] = [];
   const sourceTexts = new Map();
   for (const file of [...files].sort((left, right) => left.relative.localeCompare(right.relative, 'en'))) {
     const definition = artifactDefinitions.find(candidate => candidate.matches(file));
@@ -952,7 +954,7 @@ export function analyzeAiToolSetup(files, { readText, explicitTool = 'auto', dir
       hasMeaningfulContent: false
     };
     let text = '';
-    try { text = readText(file); } catch (error) {
+    try { text = readText(file); } catch (cause) { const error = cause instanceof Error ? cause : new Error(String(cause));
       artifact.readable = false;
       artifact.syntaxStatus = 'unverified';
       diagnostics.push({ code: 'unreadable_instruction_artifact', severity: 'high', toolId: definition.canonicalOwner, paths: [file.relative], message: `Impossibile leggere ${file.relative}: ${error.message}` });
@@ -968,9 +970,10 @@ export function analyzeAiToolSetup(files, { readText, explicitTool = 'auto', dir
     }
     artifacts.push(artifact);
   }
-  const logicalArtifacts = [];
-  const addLogicalSection = (base, definitionId, selector, value) => {
+  const logicalArtifacts: Artifact[] = [];
+  const addLogicalSection = (base: Artifact, definitionId: string, selector: string, value: unknown) => {
     const definition = artifactDefinitions.find(candidate => candidate.id === definitionId);
+    if(!definition) throw Error(`Unknown artifact definition: ${definitionId}`);
     const validShape = value && typeof value === 'object' && !Array.isArray(value);
     const recognizedToolIds = definitionId === 'claude_settings_hooks' && rootName(base.file) === '.claude'
       ? ['claude_code']
@@ -1013,12 +1016,13 @@ export function analyzeAiToolSetup(files, { readText, explicitTool = 'auto', dir
   applyInstructionSemantics(artifacts, diagnostics);
   for (const artifact of artifacts) {
     const definition = artifactDefinitions.find(candidate => candidate.id === artifact.format);
+    if(!definition) throw Error(`Missing definition for ${artifact.format}`);
     artifact.recognizedBy = buildRecognitionBindings(definition, artifact);
   }
 
   const signals = [
     ...directories.flatMap(directory => {
-      const name = path.basename(directory.absolute);
+      const name = path.basename(directory.absolute || directory.relative);
       const toolId = { '.codex': 'codex', '.claude': 'claude_code', '.copilot': 'github_copilot' }[name];
       return toolId ? [{ id: 'directory:' + directory.relative, toolId, path: directory.absolute, confidence: .5, kind: 'workspace_directory', detail: `Cartella dedicata ${name}: indizio del setup, installazione ed esecuzione non verificate.` }] : [];
     }),
@@ -1029,18 +1033,18 @@ export function analyzeAiToolSetup(files, { readText, explicitTool = 'auto', dir
     const matches = signals.filter(signal => signal.toolId === toolId);
     return matches.length ? [{ tool_id: toolId, confidence: Math.max(...matches.map(item => item.confidence)), signals: matches }] : [];
   });
-  const sharedCandidates = REFERENCE_TOOL_IDS.map(toolId => candidateFromSharedArtifacts(artifacts, toolId)).filter(Boolean);
+  const sharedCandidates = REFERENCE_TOOL_IDS.map(toolId => candidateFromSharedArtifacts(artifacts, toolId)).filter(candidate=>candidate!=null);
   const normalizedExplicit = explicitTool === 'auto' ? 'auto' : explicitTool;
   if (normalizedExplicit !== 'auto' && !REFERENCE_TOOL_IDS.includes(normalizedExplicit)) throw new Error(`Tool di riferimento non supportato: ${explicitTool}`);
 
   let status;
-  let primaryToolIds = [];
+  let primaryToolIds: string[] = [];
   let applicableToolIds = detected.map(item => item.tool_id);
   if (normalizedExplicit !== 'auto') {
     status = 'explicit';
     primaryToolIds = [normalizedExplicit];
     applicableToolIds = [...new Set([...applicableToolIds, normalizedExplicit])];
-    if (!detected.some(item => item.tool_id === normalizedExplicit)) diagnostics.push({ code: 'explicit_reference_tool_unconfirmed', severity: 'medium', toolId: normalizedExplicit, paths: [], message: `L'override seleziona ${AI_TOOL_PROFILES[normalizedExplicit].name}, ma non esiste una firma vendor specifica nel workspace.` });
+    if (!detected.some(item => item.tool_id === normalizedExplicit)) diagnostics.push({ code: 'explicit_reference_tool_unconfirmed', severity: 'medium', toolId: normalizedExplicit, paths: [], message: `L'override seleziona ${AI_TOOL_PROFILES[normalizedExplicit as keyof typeof AI_TOOL_PROFILES].name}, ma non esiste una firma vendor specifica nel workspace.` });
   } else if (detected.length === 1) {
     status = 'single';
     primaryToolIds = [detected[0].tool_id];

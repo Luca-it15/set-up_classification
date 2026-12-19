@@ -1,3 +1,4 @@
+import type { Fields, Report } from "../domain.ts";
 import { getLocale, t } from "../i18n/index.ts";
 import { useState } from "react";
 import { validateAwdfAsync } from "../utils/appUtils.ts";
@@ -17,11 +18,11 @@ export function MapHistory({
   update,
   analysis,
   governance,
-}) {
+}: { versions: Report[]; index: number; select: (index:number)=>void; extend: (versions:Report[])=>void; review?: Fields | null; update: (review:Fields|null)=>void; analysis: Fields; governance: boolean }) {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
-  async function load(e, isReview) {
-    const files = [...e.target.files];
+  async function load(e: React.ChangeEvent<HTMLInputElement>, isReview: boolean) {
+    const files = [...(e.target.files??[])];
     e.target.value = "";
     if (!files.length) return;
     setBusy(true);
@@ -32,13 +33,13 @@ export function MapHistory({
       if (isReview) update(checkReview(versions[index], values[0]));
       else
         extend(
-          orderedHistory(versions.at(-1), [
+          orderedHistory(versions[versions.length-1], [
             ...versions.slice(0, -1),
             ...(await Promise.all(values.map(validateAwdfAsync))),
           ]),
         );
       setError("");
-    } catch (err) {
+    } catch (cause) { const err = cause instanceof Error ? cause : new Error(String(cause));
       setError(err.message);
     } finally {
       setBusy(false);
@@ -104,11 +105,11 @@ export function MapHistory({
             <summary>
               {analysis.changes.length} {t("differenze da")} #{index}
             </summary>
-            {analysis.changes.map((c, i) => {
+            {analysis.changes.map((c: Fields, i: number) => {
               const row = (c.after || c.before)[0];
               return (
                 <p key={i}>
-                  <b>{t(changeLabels[c.change])}</b> · {row.name} · {row.path}
+                  <b>{t(changeLabels[c.change as keyof typeof changeLabels])}</b> · {row.name} · {row.path}
                 </p>
               );
             })}
@@ -118,13 +119,13 @@ export function MapHistory({
       {governance && (
         <div className="review-grid">
           {Object.entries(changeLabels).map(([key, label]) => {
-            const rows = analysis.changes.filter((c) => c.change === key);
+            const rows = analysis.changes.filter((c: Fields) => c.change === key);
             return (
               <details key={key} className={key}>
                 <summary>
                   {t(label)} · {rows.length}
                 </summary>
-                {rows.map((c, i) => (
+                {rows.map((c: Fields, i: number) => (
                   <p key={i}>{(c.after || c.before)[0].path}</p>
                 ))}
               </details>
@@ -137,7 +138,7 @@ export function MapHistory({
             [
               "AI-SEF",
               analysis.axes.map(
-                (a) =>
+                (a: Fields) =>
                   t(a.label) +
                   " · " +
                   t(
@@ -152,7 +153,7 @@ export function MapHistory({
               <summary>
                 {label} · {rows.length}
               </summary>
-              {rows.map((value, i) => (
+              {rows.map((value: string, i: number) => (
                 <p key={i}>{value}</p>
               ))}
             </details>

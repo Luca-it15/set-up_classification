@@ -1,8 +1,9 @@
+import type { Fields } from "../domain.ts";
 import {categoryFor} from './appUtils.ts';
 
-export const componentColor = (item, palette) => palette.categories?.[categoryFor(item)] || '#94a3b8';
+export const componentColor = (item: Fields, palette: Fields) => palette.categories?.[categoryFor(item)] || '#94a3b8';
 // Choose black or white by WCAG relative luminance so custom node fills stay readable.
-export function contrastText(color) {
+export function contrastText(color: string) {
   const hex = color.replace('#','');
   const expanded = hex.length === 3 ? [...hex].map(value=>value+value).join('') : hex;
   if (!/^[0-9a-f]{6}$/i.test(expanded)) return '#000000';

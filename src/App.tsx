@@ -1,3 +1,4 @@
+import type { Fields, ComponentRow, Report } from "./domain.ts";
 import {LanguagePicker} from './components/LanguagePicker.tsx';
 import {lazy,Suspense} from 'react'
 const Organization=lazy(()=>import('./components/Organization.tsx').then(m=>({default:m.Organization})))
@@ -31,7 +32,7 @@ import {
   loadSettings,
 } from './utils/appUtils.ts';
 
-const normalizeManualComponents = components => components.map(component => ({
+const normalizeManualComponents = (components: ComponentRow[]): Fields[] => components.map(component => ({
   ...component,
   name: component.name.trim(),
   description: component.description.trim(),
@@ -39,13 +40,13 @@ const normalizeManualComponents = components => components.map(component => ({
   elements: normalizeManualComponents(component.elements || [])
 }));
 
-const hasUnnamedManualComponent = components => components.some(component => !component.name.trim() || hasUnnamedManualComponent(component.elements || []));
+const hasUnnamedManualComponent = (components: ComponentRow[]): boolean => components.some(component => !component.name.trim() || hasUnnamedManualComponent(component.elements || []));
 const views=[['setup','Mappa setup'],['description','Descrizione'],['checklist','Checklist statica'],['assessment','Valutazione'],['simulator','Prompt Lab'],['runs','Esecuzioni'],['sef','AI-SEF'],['org','Organizzazione'],['builder','Setup builder']];
-const settingsSignature = settings => JSON.stringify({...settings,viewer:{...settings.viewer,palettes:loadPaletteConfigs(settings)}});
+const settingsSignature = (settings: Fields) => JSON.stringify({...settings,viewer:{...settings.viewer,palettes:loadPaletteConfigs(settings)}});
 
 export default function App() {
-  const [report, setReport] = useState(null);
-  const [assessment,setAssessment]=useState(null), [runReport,setRunReport]=useState(null), [importing,setImporting]=useState(false);
+  const [report, setReport] = useState<Report|null>(null);
+  const [assessment,setAssessment]=useState<Fields|null>(null), [runReport,setRunReport]=useState<Fields|null>(null), [importing,setImporting]=useState(false);
   const [appSettings, setAppSettings] = useState(() => loadSettings(DEFAULT_SETTINGS));
   const language = useLanguage();
   useEffect(() => { setLanguage(appSettings.viewer?.language); }, [appSettings.viewer?.language]);
@@ -66,12 +67,12 @@ export default function App() {
   }, [builderDraft]);
   useEffect(() => {
     if (builderStored || (!builderDraft.name && !builderDraft.components.length)) return;
-    const guard = event => { event.preventDefault(); event.returnValue = ''; };
+    const guard = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
     window.addEventListener('beforeunload', guard);
     return () => window.removeEventListener('beforeunload', guard);
   }, [builderStored, builderDraft]);
   const [prompt, setPrompt] = useState('');
-  const [result, setResult] = useState(null);
+  const [result, setResult] = useState<Fields|null>(null);
 
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
@@ -80,7 +81,7 @@ export default function App() {
   const reportInput = useRef<HTMLInputElement>(null);
   const settingsInput = useRef<HTMLInputElement>(null);
   const palette = paletteConfigs[paletteId];
-  const generatedReport = useRef(null);
+  const generatedReport = useRef<string|null>(null);
   const scan = useDescriptionScan(async value => {
     const validated = await validateAwdfAsync(value);
     generatedReport.current = validated.metadata.report_id;
@@ -102,7 +103,7 @@ export default function App() {
   const settingsDirty=settingsSignature({...appSettings,viewer:{...appSettings.viewer,palette:paletteId,palettes:paletteConfigs}})!==settingsSignature(savedSettings);
   useEffect(()=>{
     if(!settingsDirty)return;
-    const guard=event=>{event.preventDefault();event.returnValue='';};
+    const guard=(event: BeforeUnloadEvent)=>{event.preventDefault();event.returnValue='';};
     window.addEventListener('beforeunload',guard);return()=>window.removeEventListener('beforeunload',guard);
   },[settingsDirty]);
 
@@ -126,14 +127,14 @@ export default function App() {
     return () => { active = false; };
   }, [loadAttempt]);
 
-  useEffect(() => { document.title = t(({setup:t('Mappa setup'),description:t('Descrizione'),checklist:t('Checklist statica'),assessment:t('Valutazione'),runs:t('Esecuzioni'),simulator:'Prompt Lab',sef:'AI-SEF',org:'Organizzazione',builder:t('Setup builder')})[activeView]) + ' · AI Setup Atlas'; }, [activeView, language]);
+  useEffect(() => { document.title = t(({setup:t('Mappa setup'),description:t('Descrizione'),checklist:t('Checklist statica'),assessment:t('Valutazione'),runs:t('Esecuzioni'),simulator:'Prompt Lab',sef:'AI-SEF',org:'Organizzazione',builder:t('Setup builder')})[activeView]??activeView) + ' · AI Setup Atlas'; }, [activeView, language]);
 
-  const updatePaletteColor = (section, key, value) => setPaletteConfigs(configs => ({ ...configs, [paletteId]: { ...configs[paletteId], [section]: { ...configs[paletteId][section], [key]: value } } }));
-  const resetPalette = () => setPaletteConfigs(configs => ({ ...configs, [paletteId]: clonePalette(PALETTES[paletteId]) }));
+  const updatePaletteColor = (section: string, key: string, value: unknown) => setPaletteConfigs((configs: Fields) => ({ ...configs, [paletteId]: { ...configs[paletteId], [section]: { ...configs[paletteId][section], [key]: value } } }));
+  const resetPalette = () => setPaletteConfigs((configs: Fields) => ({ ...configs, [paletteId]: clonePalette(PALETTES[paletteId as keyof typeof PALETTES]) }));
 
   const saveSettings = async (nextWorkspace = appSettings.workspace) => {
     if (saveLock.current || scan.busy) return;
-    const folders = (nextWorkspace.folders || []).map(value => value.trim()).filter(Boolean);
+    const folders = (nextWorkspace.folders || []).map((value: string) => value.trim()).filter(Boolean);
     if (!folders.length) return setNotice(t("Aggiungi almeno una cartella al workspace."));
     if (hasUnnamedManualComponent(appSettings.manual_components || [])) return setNotice(t("Assegna un nome a ogni componente ed elemento manuale."));
     const next = { ...appSettings, initialized: true, workspace: { ...nextWorkspace, folders }, manual_components: normalizeManualComponents(appSettings.manual_components || []), viewer: { ...appSettings.viewer, palette: paletteId, palettes: paletteConfigs } };
@@ -144,10 +145,10 @@ export default function App() {
       setSavedSettings(saved);
       setSettingsOpen(false);
       setNotice(t("Settings salvati direttamente in ai-setup-settings.json."));
-    } catch (error) { setNotice(`${error.message} Verifica che l'app sia stata avviata con npm start.`); } finally { saveLock.current = false; setSaving(false); }
+    } catch (cause) { const error = cause instanceof Error ? cause : new Error(String(cause));  setNotice(`${error.message} Verifica che l'app sia stata avviata con npm start.`); } finally { saveLock.current = false; setSaving(false); }
   };
 
-  const importSettings = event => {
+  const importSettings = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
@@ -160,13 +161,13 @@ export default function App() {
         setPaletteId(value.viewer.palette || 'dark');
         setPaletteConfigs(loadPaletteConfigs(value));
         setNotice('Backup importato. Premi Salva per aggiornare il file locale.');
-      } catch (error) { setNotice(error.message); }
+      } catch (cause) { const error = cause instanceof Error ? cause : new Error(String(cause));  setNotice(error.message); }
     };
     reader.readAsText(file);
   };
 
   const exportSettings = async () => {
-    const value = { ...appSettings, initialized: Boolean(appSettings.workspace?.folders?.some(folder => folder.trim())), viewer: { ...appSettings.viewer, palette: paletteId, palettes: paletteConfigs } };
+    const value = { ...appSettings, initialized: Boolean(appSettings.workspace?.folders?.some((folder: string) => folder.trim())), viewer: { ...appSettings.viewer, palette: paletteId, palettes: paletteConfigs } };
     if (window.showSaveFilePicker) {
       try {
         const handle = await window.showSaveFilePicker({ suggestedName: 'ai-setup-settings.json', types: [{ description: 'AI Setup settings', accept: { 'application/json': ['.json'] } }] });
@@ -174,7 +175,7 @@ export default function App() {
         await writable.write(`${JSON.stringify(value, null, 2)}\n`);
         await writable.close();
         return setNotice('Backup settings salvato.');
-      } catch (error) {
+      } catch (cause) { const error = cause instanceof Error ? cause : new Error(String(cause));
         if (error.name === 'AbortError') return;
         setNotice(`Salvataggio diretto non disponibile: ${error.message}`);
       }
@@ -182,33 +183,33 @@ export default function App() {
     download(value, 'ai-setup-settings.json');
   };
 
-  const acceptFile = async value => {
+  const acceptFile = async (value: Fields) => {
     if(value.format==='awdf') { const next=await validateAwdfAsync(value); setReport(next);setAssessment(null);setRunReport(null);setResult(null);setActiveView('setup'); }
     else if(!report) throw Error('Importa prima la descrizione AWDF 2.0.');
     else if(value.format==='awdf-evaluation') { setAssessment(validateAssessment(value,report));setActiveView('assessment'); }
     else if(value.format==='awdf-run') { setRunReport(validateRunReport(value,report));setActiveView('runs'); }
     else throw Error('Formato non supportato.');
   };
-  const uploadReport = async event => {
+  const uploadReport = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file=event.target.files?.[0];if(!file||importLock.current||loading||scan.busy||scan.checking)return;
     importLock.current=true;
     setImporting(true);
     try { if(!/\.(json|awdf)$/i.test(file.name))throw Error(t('Scegli un file AWDF o JSON.'));await acceptFile(JSON.parse(await file.text()));setNotice(t('Documento importato.')); }
-    catch(error){setNotice(error instanceof SyntaxError?t('Il file non contiene JSON valido. Controllalo e riprova.'):t(error.message));}finally{importLock.current=false;setImporting(false);event.target.value='';}
+    catch(cause){ const error = cause instanceof Error ? cause : new Error(String(cause)); setNotice(error instanceof SyntaxError?t('Il file non contiene JSON valido. Controllalo e riprova.'):t(error.message));}finally{importLock.current=false;setImporting(false);event.target.value='';}
   };
-  const loadExample=async()=>{setImporting(true);try{await acceptFile((await import('../examples/codex-workspace.ai-setup.json')).default);setNotice('Esempio dimostrativo caricato.');}catch(error){setNotice(error.message);}finally{setImporting(false);}};
+  const loadExample=async()=>{setImporting(true);try{await acceptFile((await import('../examples/codex-workspace.ai-setup.json')).default);setNotice('Esempio dimostrativo caricato.');}catch(cause){ const error = cause instanceof Error ? cause : new Error(String(cause)); setNotice(error.message);}finally{setImporting(false);}};
 
-  const runSimulation = (candidate, context) => {
+  const runSimulation = (candidate: Fields, context: Fields) => {
     const value = typeof candidate === 'string' ? candidate : prompt;
     if (!value.trim()) return setNotice('Inserisci un prompt da simulare.');
     setPrompt(value);
-    setResult(simulate(value, report, context));
+    if(report)setResult(simulate(value, report, context));
     setNotice('Simulazione statica completata: nessun tool è stato eseguito.');
   };
 
   return <main className={`app ${palette.mode}`} style={{ '--canvas': palette.canvas.background, '--grid': palette.canvas.grid, '--ink': palette.centralTool.text, '--central': palette.centralTool.background, '--central-border': palette.centralTool.border }}>
     <a className="skip-link" href="#active-panel">{t('Vai al contenuto')}</a>
-    <header className="app-header"><div className="brand"><div className="logo">⌘</div><div><strong>AI Setup <em>Atlas</em></strong><span>{report?.workspace.name || t('Nessun setup caricato')}</span></div></div><div className="header-actions"><LanguagePicker/><button disabled={importing||loading||scan.busy||scan.checking} aria-busy={importing} onClick={() => reportInput.current.click()}>{t("↑ Importa AWDF")}</button><input ref={reportInput} hidden type="file" accept=".json,.awdf" onChange={uploadReport} /><button className="ghost" disabled={!report} onClick={() => download(report, 'ai-setup.awdf')}>{t("↓ Esporta AWDF")}</button><button className="ghost" disabled={!report} onClick={() => setExportOpen(true)}>{t("Condividi setup")}</button><button className="ghost" disabled={loading||scan.busy||scan.checking} onClick={() => { setSettingsSection('workspace'); setSettingsOpen(true); }}>{t("⚙ Impostazioni")}</button><input ref={settingsInput} hidden type="file" accept=".json" onChange={importSettings} /></div></header>
+    <header className="app-header"><div className="brand"><div className="logo">⌘</div><div><strong>AI Setup <em>Atlas</em></strong><span>{report?.workspace.name || t('Nessun setup caricato')}</span></div></div><div className="header-actions"><LanguagePicker/><button disabled={importing||loading||scan.busy||scan.checking} aria-busy={importing} onClick={() => reportInput.current?.click()}>{t("↑ Importa AWDF")}</button><input ref={reportInput} hidden type="file" accept=".json,.awdf" onChange={uploadReport} /><button className="ghost" disabled={!report} onClick={() => download(report, 'ai-setup.awdf')}>{t("↓ Esporta AWDF")}</button><button className="ghost" disabled={!report} onClick={() => setExportOpen(true)}>{t("Condividi setup")}</button><button className="ghost" disabled={loading||scan.busy||scan.checking} onClick={() => { setSettingsSection('workspace'); setSettingsOpen(true); }}>{t("⚙ Impostazioni")}</button><input ref={settingsInput} hidden type="file" accept=".json" onChange={importSettings} /></div></header>
     <nav className="view-tabs" role="tablist" aria-label={t('Sezioni del report')} onKeyDown={event=>{
       if(event.nativeEvent.isComposing)return;
       const index=views.findIndex(([id])=>id===activeView);
@@ -224,12 +225,12 @@ export default function App() {
     {report&&<AiSefPage active={activeView==='sef'} key={report.metadata.report_id+report.extensions['org.awdf.description'].snapshot.id} report={report}/>}
     <Suspense fallback={<p role="status">{t('Caricamento del setup…')}</p>}>
     <Organization active={activeView==='org'}/>
-    {activeView==='org'||(activeView==='sef'&&report)?null:activeView==='builder'?<SetupBuilder draft={builderDraft} setDraft={setBuilderDraft} stored={builderStored} report={report || {components:[]}} setNotice={setNotice}/>:!report&&!loading?<section className="evaluation-page"><div className="evaluation-empty"><h1>{t('Descrivi il tuo setup AI')}</h1><p>{t('Genera la descrizione con la scansione locale oppure importa un file AWDF 2.0.')}</p><button disabled={importing||loading||scan.busy||scan.checking} onClick={()=>reportInput.current.click()}>{t('Importa AWDF')}</button><button disabled={importing||scan.busy||scan.checking} onClick={loadExample}>{t('Carica esempio')}</button></div></section>:!report||activeView==='setup'?null:activeView==='description'?<DescriptionPage report={report}/>:activeView==='checklist'?<EvaluationPage report={report}/>:activeView==='assessment'||activeView==='runs'?<ArtifactsPage type={activeView} artifact={activeView==='assessment'?assessment:runReport} onImport={()=>reportInput.current.click()}/>:<PromptLabPage prompt={prompt} setPrompt={setPrompt} run={runSimulation} result={result} report={report}/>}
+    {activeView==='org'||(activeView==='sef'&&report)?null:activeView==='builder'?<SetupBuilder draft={builderDraft} setDraft={setBuilderDraft} stored={builderStored} report={report || {components:[]}} setNotice={setNotice}/>:!report&&!loading?<section className="evaluation-page"><div className="evaluation-empty"><h1>{t('Descrivi il tuo setup AI')}</h1><p>{t('Genera la descrizione con la scansione locale oppure importa un file AWDF 2.0.')}</p><button disabled={importing||loading||scan.busy||scan.checking} onClick={()=>reportInput.current?.click()}>{t('Importa AWDF')}</button><button disabled={importing||scan.busy||scan.checking} onClick={loadExample}>{t('Carica esempio')}</button></div></section>:!report||activeView==='setup'?null:activeView==='description'?<DescriptionPage report={report}/>:activeView==='checklist'?<EvaluationPage report={report}/>:activeView==='assessment'||activeView==='runs'?<ArtifactsPage type={activeView} artifact={activeView==='assessment'?assessment:runReport} onImport={()=>reportInput.current?.click()}/>:<PromptLabPage prompt={prompt} setPrompt={setPrompt} run={runSimulation} result={result} report={report}/>}
     </Suspense>
     </div>
     <Suspense fallback={null}>
-    {exportOpen && <ExportSetupDialog report={report} palette={palette} language={language} close={() => setExportOpen(false)} setNotice={setNotice}/>}
-    {settingsOpen && <SettingsEditor openBuilder={() => { setSettingsOpen(false); setActiveView('builder'); }} settings={appSettings} setSettings={setAppSettings} section={settingsSection} setSection={setSettingsSection} paletteId={paletteId} setPaletteId={setPaletteId} palette={palette} groups={settingsGroups} updateColor={updatePaletteColor} reset={resetPalette} importSettings={() => settingsInput.current.click()} exportSettings={exportSettings} notice={notice} saving={saving||scan.busy} save={saveSettings} close={() => setSettingsOpen(false)} setNotice={setNotice} dirty={settingsDirty} />}
+    {exportOpen && report && <ExportSetupDialog report={report} palette={palette} language={language} close={() => setExportOpen(false)} setNotice={setNotice}/>}
+    {settingsOpen && <SettingsEditor openBuilder={() => { setSettingsOpen(false); setActiveView('builder'); }} settings={appSettings} setSettings={setAppSettings} section={settingsSection} setSection={setSettingsSection} paletteId={paletteId} setPaletteId={setPaletteId} palette={palette} groups={settingsGroups} updateColor={updatePaletteColor} reset={resetPalette} importSettings={() => settingsInput.current?.click()} exportSettings={exportSettings} notice={notice} saving={saving||scan.busy} save={saveSettings} close={() => setSettingsOpen(false)} setNotice={setNotice} dirty={settingsDirty} />}
     </Suspense>
   </main>;
 }

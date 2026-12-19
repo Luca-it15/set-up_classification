@@ -1,3 +1,4 @@
+import type { Fields } from "../src/domain.ts";
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -19,7 +20,7 @@ const server=await createServer({
 });
 await server.listen();
 let browser;
-const errors=[];
+const errors: string[]=[];
 try {
   try{browser=await chromium.launch({headless:true});}catch{browser=await chromium.launch({headless:true,channel:'msedge'});}
   // Local scan state machine: explicit launch, refresh recovery, failure and retry.
@@ -28,12 +29,12 @@ try {
   const generated=fixture('codex',{}, {name:'Local scan generated'}).report;
   let job: { status: string; id?: string; error?: string; summary?: ReturnType<typeof descriptionSummary> } = {status:'idle'};
   let scanSettings=structuredClone(settings), currentReport=report, scanRequests=0, finishScan=false, failScan=false, statusUnavailable=false;
-  await scanPage.route('**/api/settings',async route=>{
+  await scanPage.route('**/api/settings',async (route: {fulfill:(options:Fields)=>Promise<void>;request:()=>{method:()=>string;postDataJSON:()=>typeof settings}})=>{
     if(route.request().method()==='PUT')scanSettings=route.request().postDataJSON();
     await route.fulfill({json:scanSettings});
   });
-  await scanPage.route('**/api/report',route=>route.fulfill({json:currentReport}));
-  await scanPage.route('**/api/describe',async route=>{
+  await scanPage.route('**/api/report',(route: {fulfill:(options:Fields)=>Promise<void>;request:()=>{method:()=>string;postDataJSON:()=>typeof settings}})=>route.fulfill({json:currentReport}));
+  await scanPage.route('**/api/describe',async (route: {fulfill:(options:Fields)=>Promise<void>;request:()=>{method:()=>string;postDataJSON:()=>typeof settings}})=>{
     if(route.request().method()==='POST') {
       scanRequests++; job={id:'browser-scan-'+scanRequests,status:'running'};
       return route.fulfill({status:202,json:job});
@@ -53,7 +54,7 @@ try {
   await scanPage.getByRole('button',{name:'Apri impostazioni',exact:true}).click();
   await scanPage.getByRole('button',{name:'Salva',exact:true}).click();
   await scanPage.waitForFunction(()=>!document.querySelector('dialog'));
-  await generate.evaluate(button=>{button.click();button.click();});
+  await generate.evaluate((button: HTMLButtonElement)=>{button.click();button.click();});
   await scanPage.getByText('Scansione in corso. Puoi continuare a consultare il report precedente.',{exact:true}).waitFor();
   assert.equal(scanRequests,1);
   assert.equal(await generate.isDisabled(),true);
@@ -84,12 +85,12 @@ try {
   // A slow startup report must not replace the result discovered through job status.
   const race=await browser.newPage();
   await watchBrowserErrors(race,errors);
-  let reportReads=0, releaseStatus, reportStarted;
-  const statusGate=new Promise(resolve=>{releaseStatus=resolve;});
+  let reportReads=0, releaseStatus!:()=>void, reportStarted: (value?:unknown)=>void;
+  const statusGate=new Promise<void>(resolve=>{releaseStatus=resolve;});
   const firstReportStarted=new Promise(resolve=>{reportStarted=resolve;});
-  await race.route('**/api/settings',route=>route.fulfill({json:scanSettings}));
-  await race.route('**/api/describe',async route=>{await statusGate;await route.fulfill({json:job});});
-  await race.route('**/api/report',async route=>{
+  await race.route('**/api/settings',(route: {fulfill:(options:Fields)=>Promise<void>;request:()=>{method:()=>string;postDataJSON:()=>typeof settings}})=>route.fulfill({json:scanSettings}));
+  await race.route('**/api/describe',async (route: {fulfill:(options:Fields)=>Promise<void>;request:()=>{method:()=>string;postDataJSON:()=>typeof settings}})=>{await statusGate;await route.fulfill({json:job});});
+  await race.route('**/api/report',async (route: {fulfill:(options:Fields)=>Promise<void>;request:()=>{method:()=>string;postDataJSON:()=>typeof settings}})=>{
     reportReads++;
     if(reportReads===1){reportStarted();await new Promise(resolve=>setTimeout(resolve,1200));return route.fulfill({json:report});}
     return route.fulfill({json:generated});

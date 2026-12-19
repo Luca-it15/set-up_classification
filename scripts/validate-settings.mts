@@ -9,10 +9,10 @@ const file = path.resolve(process.cwd(), process.argv[2] || 'ai-setup-settings.j
 const validate = new Ajv2020({ allErrors: true, strict: false }).compile(schema);
 let value;
 try { value = JSON.parse(fs.readFileSync(file, 'utf8')); }
-catch (error) { console.error(`Settings JSON non valido: ${error.message}`); process.exit(1); }
+catch (cause) { const error = cause instanceof Error ? cause : new Error(String(cause));  console.error(`Settings JSON non valido: ${error.message}`); process.exit(1); }
 if (!validate(value)) {
   console.error(`Settings non validi: ${file}`);
-  for (const error of validate.errors) console.error(`- ${error.instancePath || '/'} ${error.message}`);
+  for (const error of validate.errors??[]) console.error(`- ${error.instancePath || '/'} ${error.message}`);
   process.exit(1);
 }
 console.log(`Settings validi: ${file}`);

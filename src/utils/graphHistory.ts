@@ -1,3 +1,4 @@
+import type { Fields, Report } from "../domain.ts";
 import { dependencyReview } from "../graph/dependencies.ts";
 import { mapRelations, buildGraphModel } from "./graphModel.ts";
 import { inspectSetup } from "../evaluator/aiSef.ts";
@@ -15,9 +16,9 @@ export const changeLabels = {
   modified: "Modificato",
   removed: "Rimosso",
 };
-const key = (row) => JSON.stringify([row.kind, row.path, row.name]);
+const key = (row: Fields) => JSON.stringify([row.kind, row.path, row.name]);
 
-export function orderedHistory(current, history) {
+export function orderedHistory(current: Report, history: Report[]) {
   const versions = new Map();
   for (const entry of [...history, current]) {
     if (entry !== current) inspectSetup(current, entry);
@@ -31,7 +32,7 @@ export function orderedHistory(current, history) {
   );
 }
 
-export function checkReview(report, input) {
+export function checkReview(report: Report, input: Fields) {
   const snap = report.extensions["org.awdf.description"].snapshot;
   if (
     input?.format === "ai-sef-inspection" &&
@@ -63,24 +64,24 @@ export function checkReview(report, input) {
   throw Error("Verifica formato, report e snapshot della review.");
 }
 
-export function graphChanges(report, previous, review = undefined) {
+export function graphChanges(report: Report, previous: Report|null|undefined, review: Fields|null = null) {
   const result = inspectSetup(report, previous);
   const changes = result.changes || [];
   const byKey = new Map(
     changes.map((c, i) => [key((c.after || c.before)[0]), i]),
   );
-  const risk = new Set(
+  const risk = new Set<number>(
     result.materiality.axes
       .filter((a) => a.priority === "risk_review")
       .flatMap((a) => a.evidence),
   );
   const flagged = new Set(
-    review?.checks.filter((c) => c.review).map((c) => c.path),
+    review?.checks.filter((c: Fields) => c.review).map((c: Fields) => c.path),
   );
   const decisions = new Map<
     string,
     { status: keyof typeof states; reason: string }
-  >(review?.decisions.map((d) => [d.id, d]));
+  >(review?.decisions.map((d: Fields) => [d.id, d]));
   const items = new Map();
   for (const row of result.manifest) {
     if (!row.id) continue;
@@ -88,18 +89,18 @@ export function graphChanges(report, previous, review = undefined) {
       decision = decisions.get(row.id);
     const status =
       decision?.status ||
-      (risk.has(index)
+      (index!=null && risk.has(index)
         ? "risk"
         : flagged.has(row.path) || index != null
           ? "changed"
           : "unknown");
     items.set(row.id, {
       status,
-      change: changes[index]?.change,
+      change: index==null?undefined:changes[index]?.change,
       reason: decision?.reason,
     });
   }
-  const project = (r) => mapRelations(r, buildGraphModel(r));
+  const project = (r: Report) => mapRelations(r, buildGraphModel(r));
   const dependencies = dependencyReview(
     project(report),
     previous ? project(previous) : undefined,

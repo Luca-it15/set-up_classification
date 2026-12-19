@@ -1,17 +1,18 @@
+import type { Fields, LinkRow } from "../domain.ts";
 export const CONTRACT_STATES = ['contract_present', 'contract_missing', 'contract_uncertain', 'contract_invalid', 'contract_not_required'];
 export const CONTRACT_LABELS = {contract_present:'Contratto presente',contract_missing:'Contratto mancante',contract_uncertain:'Contratto non verificabile',contract_invalid:'Contratto non valido',contract_not_required:'Contratto non richiesto'};
 
-export function relationKind(relation) {
- if (['contractual','configured','available','observed','structural'].includes(relation.properties?.relation_kind)) return relation.properties.relation_kind;
+export function relationKind(relation: LinkRow) {
+ if (['contractual','configured','available','observed','structural'].includes(relation.properties?.relation_kind)) return relation.properties?.relation_kind;
  throw Error('Relationship requires explicit relation_kind');
 }
-const normalize = value => String(value || '.').replaceAll('\\','/').replace(/^\.\//,'').replace(/\/$/,'') || '.';
-const within = (scope,target) => scope==='.' || scope===target || target.startsWith(scope+'/');
-function pathMatch(pattern,target) {
+const normalize = (value?: string) => String(value || '.').replaceAll('\\','/').replace(/^\.\//,'').replace(/\/$/,'') || '.';
+const within = (scope: string,target: string) => scope==='.' || scope===target || target.startsWith(scope+'/');
+function pathMatch(pattern: string,target: string) {
  const escaped=pattern.replace(/[.+^$()|[\]\\{}]/g,value=>'\\'+value).replaceAll('**/','§').replaceAll('**','¶').replaceAll('*','[^/]*').replaceAll('§','(?:.*/)?').replaceAll('¶','.*');
  return new RegExp('^'+escaped+'$').test(target);
 }
-export function contractApplies(contract, context: { tool_id?: string; task_path?: string; task_kind?: string } = {}) {
+export function contractApplies(contract: Fields, context: { tool_id?: string; task_path?: string; task_kind?: string } = {}) {
  if(contract.status!=='contract_present'||context.tool_id!==contract.tool_id)return false;
  if(!context.task_path && contract.scope!=='.')return null;
  if(!within(normalize(contract.scope),normalize(context.task_path)))return false;
@@ -19,11 +20,11 @@ export function contractApplies(contract, context: { tool_id?: string; task_path
  if(predicates.some(item=>!['task_kind','path_glob'].includes(item.type)))return null;
  if(predicates.some(item=>item.type==='task_kind')&&!context.task_kind)return null;
  if(predicates.some(item=>item.type==='path_glob')&&!context.task_path)return null;
- const matches=item=>item.type==='path_glob'?item.values.some(pattern=>pathMatch(pattern,normalize(context.task_path))):item.value===context.task_kind;
+ const matches=(item: Fields)=>item.type==='path_glob'?item.values.some((pattern: string)=>pathMatch(pattern,normalize(context.task_path))):item.value===context.task_kind;
  if((contract.exceptions||[]).some(matches))return false;
  return (contract.conditions||[]).every(matches);
 }
-function referencedPaths(source,excerpt) {
+function referencedPaths(source: Fields,excerpt: string) {
  const directory=source.split('/').slice(0,-1);
  return [...excerpt.matchAll(/\x60([^\x60\n]+)\x60|\]\(([^)\s]+)\)|(?:^|\s)@([^\s]+\.md)(?=\s|$)/g)].map(match=>{
   let value=(match[1]||match[2]||match[3]).split('#')[0];
@@ -34,7 +35,7 @@ function referencedPaths(source,excerpt) {
   return segments.join('/');
  });
 }
-export function validateContracts(bundle,evaluation,citationValidator) {
+export function validateContracts(bundle: Fields,evaluation: Fields,citationValidator: typeof import("./citations.ts").validateCitation) {
  const errors=[],ids=new Set();
  if(bundle?.version!=='2.0.0'||!Array.isArray(bundle.records))return ['Invalid contracts bundle'];
  for(const record of bundle.records) {
@@ -49,13 +50,13 @@ export function validateContracts(bundle,evaluation,citationValidator) {
   if(record.status==='contract_present') {
    if(!record.action||!record.reference_chain.length||!record.evidence.length||record.applicability!=='applicable')errors.push('Incomplete contract evidence');
    const root=record.reference_chain[0];
-   if(!evaluation.snapshot.instruction_sources?.some(source=>source.path===root&&source.tool_ids.includes(record.tool_id)))errors.push('Contract root is not a recognized instruction source');
+   if(!evaluation.snapshot.instruction_sources?.some((source: Fields)=>source.path===root&&source.tool_ids.includes(record.tool_id)))errors.push('Contract root is not a recognized instruction source');
    for(const [index,source] of record.reference_chain.entries()) {
-    if(!evaluation.snapshot.files.some(file=>file.path===source))errors.push('Contract chain source missing from snapshot');
+    if(!evaluation.snapshot.files.some((file: Fields)=>file.path===source))errors.push('Contract chain source missing from snapshot');
     const target=record.reference_chain[index+1];
-    if(target&&!record.evidence.some(citation=>citation.path===source&&referencedPaths(source,citation.excerpt).includes(target)))errors.push('Contract chain link lacks an original reference citation');
+    if(target&&!record.evidence.some((citation: Fields)=>citation.path===source&&referencedPaths(source,citation.excerpt).includes(target)))errors.push('Contract chain link lacks an original reference citation');
    }
-   if(record.resolved_path&&evaluation.snapshot.inventory_paths&&!evaluation.snapshot.inventory_paths.some(path=>path===record.resolved_path||path.startsWith(record.resolved_path+'/')))errors.push('Contract reference is not in snapshot inventory');
+   if(record.resolved_path&&evaluation.snapshot.inventory_paths&&!evaluation.snapshot.inventory_paths.some((path: string)=>path===record.resolved_path||path.startsWith(record.resolved_path+'/')))errors.push('Contract reference is not in snapshot inventory');
   }
  }
  return errors;

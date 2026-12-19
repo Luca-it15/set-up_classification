@@ -1,22 +1,23 @@
+import type { Fields, ScanFile } from "../../src/domain.ts";
 import fs from 'node:fs';
 import path from 'node:path';
 import { sensitiveRelativePath, isSensitiveSource } from './scan-safety.mts';
-export function collectWorkspace({roots, rootLabels, output, settingsPath, companionOutput, isExcluded, isWithin}) {
+export function collectWorkspace({roots, rootLabels, output, settingsPath, companionOutput, isExcluded, isWithin}: { roots: string[]; rootLabels: Fields; output: string; settingsPath: string; companionOutput?: string|null; isExcluded: (name:string,relative:string)=>boolean; isWithin: (root:string,absolute:string)=>boolean }) {
 const ignoredFiles = new Set([output, settingsPath, companionOutput]);
-const files = [];
-const directories = [];
-const inaccessiblePaths = [];
-const excludedPaths = [];
-const excludedPathDetails = [];
-function excludeSensitive(relative) {
+const files: ScanFile[] = [];
+const directories: ScanFile[] = [];
+const inaccessiblePaths: Fields[] = [];
+const excludedPaths: string[] = [];
+const excludedPathDetails: Fields[] = [];
+function excludeSensitive(relative: string) {
   if (!excludedPaths.includes(relative)) excludedPaths.push(relative);
   if (!excludedPathDetails.some(item => item.path === relative)) excludedPathDetails.push({ path: relative, code: 'SENSITIVE_PATH' });
 }
 const repositoryRoots = new Set<string>();
-function walk(dir, workspaceRoot) {
+function walk(dir: string, workspaceRoot: string) {
   let entries;
   try { entries = fs.readdirSync(dir, { withFileTypes: true }).sort((left, right) => left.name.localeCompare(right.name, 'en')); }
-  catch (error) {
+  catch (cause) { const error: NodeJS.ErrnoException = cause instanceof Error ? cause : new Error(String(cause));
     inaccessiblePaths.push({ path: path.relative(workspaceRoot, dir).replaceAll('\\', '/') || '.', code: error.code || 'READ_ERROR' });
     return;
   }
@@ -52,7 +53,7 @@ function walk(dir, workspaceRoot) {
         } else if (targetStats.isDirectory()) {
           inaccessiblePaths.push({ path: localRelative, code: 'SYMLINK_DIRECTORY_NOT_TRAVERSED' });
         }
-      } catch (error) {
+      } catch (cause) { const error: NodeJS.ErrnoException = cause instanceof Error ? cause : new Error(String(cause));
         inaccessiblePaths.push({ path: localRelative, code: error.code || 'SYMLINK_RESOLUTION_ERROR' });
       }
     }

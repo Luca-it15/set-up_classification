@@ -1,7 +1,8 @@
+import type { Fields } from "../../src/domain.ts";
 import fs from 'node:fs';
 import { validateAwdfFile } from '../validate-awdf.mts';
 
-export function writeDescription(document, output: string, companion?: { filename: string; render: () => string }) {
+export function writeDescription(document: Fields, output: string, companion?: { filename: string; render: () => string }) {
   const temporary = `${output}.${process.pid}.tmp`;
   try {
     fs.writeFileSync(temporary, JSON.stringify(document, null, 2) + '\n');
@@ -14,7 +15,7 @@ export function writeDescription(document, output: string, companion?: { filenam
   }
 }
 
-function publishPair(temporary, output, { filename, render }) {
+function publishPair(temporary: string, output: string, { filename, render }: { filename: string; render: ()=>string }) {
   const lock = `${output}.lock`;
   const descriptor = fs.openSync(lock, 'wx');
   const htmlTemporary = `${temporary}.html`;

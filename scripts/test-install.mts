@@ -1,3 +1,4 @@
+import type { Fields } from "../src/domain.ts";
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -101,14 +102,15 @@ test('Installed description scans the selected folders and the launching client 
   assert.equal(summary.artifacts.html,path.join(workspace,'ai-setup.html'));
   const data=JSON.parse(fs.readFileSync(summary.artifacts.awdf,'utf8'));
   const description=data.extensions['org.awdf.description'];
-  assert.ok(description.snapshot.files.some(file=>file.path==='.codex/config.toml'));
-  assert.ok(description.instruction_sources.some(source=>source.path==='.codex/AGENTS.override.md' && source.applicable_tool_ids.includes('codex')));
+  assert.ok(description.snapshot.files.some((file: Fields)=>file.path==='.codex/config.toml'));
+  assert.ok(description.instruction_sources.some((source: Fields)=>source.path==='.codex/AGENTS.override.md' && source.applicable_tool_ids.includes('codex')));
   assert.match(JSON.stringify(description.snapshot),/personal-codex/);
   assert.doesNotMatch(JSON.stringify(description.snapshot),/personal credential fixture|Unselected Claude personal instructions/);
   const html=fs.readFileSync(summary.artifacts.html,'utf8');
   const embedded=html.match(/<script id="awdf-data" type="application\/json">(.*?)<\/script>/s)?.[1];
+  assert.ok(embedded);
   assert.deepEqual(JSON.parse(embedded).report,data);
-  assert.ok(embedded.includes('\\u003c/script>'));
+  assert.ok(embedded!.includes('\\u003c/script>'));
   assert.equal((html.match(/^  <script[\s>]/gmi)||[]).length,2);
   assert.doesNotMatch(html,/^  (?:<script[^>]+src=|<link[^>]+stylesheet)/mi);
 });
@@ -116,12 +118,12 @@ test('Installed description scans the selected folders and the launching client 
 for (const [client, directory, config, instructions, mode] of [
   ['claude_code', '.claude', 'settings.json', 'CLAUDE.md', undefined],
   ['github_copilot', '.copilot', 'settings.json', 'copilot-instructions.md', 'copilot-cli']
-]) {
+] as const) {
   test(`Installed description includes ${client} personal settings and instructions`,()=>{
     const workspace=temporary(), personalRoot=temporary();
     const [result]=installSkills({tool:client,scope:'project',workspace,skills:['awdf-describe']});
     const skill=fs.readFileSync(path.join(result.target,'SKILL.md'),'utf8');
-    const [,command,host]=skill.match(/node "([^"]+\/describe-skill\.mts)" "<FIRST_FOLDER>" --host (\w+)/);
+    const [,command,host]=skill.match(/node "([^"]+\/describe-skill\.mts)" "<FIRST_FOLDER>" --host (\w+)/)!;
     assert.equal(host,client);
     const personalFolder=path.join(personalRoot,directory);
     fs.mkdirSync(personalFolder);
@@ -133,13 +135,13 @@ for (const [client, directory, config, instructions, mode] of [
     assert.deepEqual(summary.authorized_folders,[path.basename(workspace),directory]);
     const report=JSON.parse(fs.readFileSync(summary.artifacts.awdf,'utf8'));
     const description=report.extensions['org.awdf.description'];
-    assert.ok(description.snapshot.files.some(file=>file.path===directory+'/'+config));
-    assert.ok(description.instruction_sources.some(source=>source.path===directory+'/'+instructions && source.applicable_tool_ids.includes(client)));
+    assert.ok(description.snapshot.files.some((file: Fields)=>file.path===directory+'/'+config));
+    assert.ok(description.instruction_sources.some((source: Fields)=>source.path===directory+'/'+instructions && source.applicable_tool_ids.includes(client)));
     if (mode) assert.equal(description.snapshot.tool_context.tool_modes[client],mode);
   });
 }
 
-function runDescription(command,workspace,personalRoot,args) {
+function runDescription(command: string,workspace: string,personalRoot: string,args: string[]) {
   const mockHome=`import os from 'node:os'; os.homedir = () => ${JSON.stringify(personalRoot)};`;
   const preloader='data:text/javascript,'+encodeURIComponent(mockHome);
   return spawnSync(process.execPath,['--import',preloader,command,workspace,...args],{encoding:'utf8',cwd:workspace});

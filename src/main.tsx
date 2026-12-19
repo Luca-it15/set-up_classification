@@ -4,4 +4,4 @@ import App from './App.tsx';
 import './styles.css';
 import './ux.css';
 
-createRoot(document.getElementById('root')).render(<StrictMode><App /></StrictMode>);
+createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

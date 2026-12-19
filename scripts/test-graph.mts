@@ -1,3 +1,5 @@
+import { messages } from "../src/i18n/messages.ts";
+import { LANGUAGES, setLanguage, t } from "../src/i18n/index.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { trace, upstream } from "../src/graph/paths.ts";
@@ -59,4 +61,29 @@ test("SVG escapes scanned labels", () => {
     [],
   );
   assert.ok(!svg.includes("<script>") && svg.includes("A&amp;B"));
+});
+
+test("UI translations cover all languages and preserve evidence", () => {
+  for (const [key, values] of Object.entries<string[]>(messages)) {
+    assert.equal(values.length, LANGUAGES.length - 1, key);
+    assert.ok(
+      values.every((value) => value.trim()),
+      key,
+    );
+  }
+  try {
+    for (const { code } of LANGUAGES.slice(1)) {
+      setLanguage(code);
+      for (const key of [
+        "Evidenze tecniche",
+        "Aggiungi dati",
+        "Azzera filtri",
+        "Descrizione del setup",
+      ])
+        assert.notEqual(t(key), key);
+      assert.equal(t("docs/AGENTS.md"), "docs/AGENTS.md");
+    }
+  } finally {
+    setLanguage("it");
+  }
 });

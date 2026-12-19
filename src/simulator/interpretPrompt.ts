@@ -1,7 +1,7 @@
 import { catalog, resources, outputs } from './intentCatalog.ts';
 
-const normalize = value => String(value || '').toLowerCase().replace(/[_-]+/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-const occurrence = (text, term) => {
+const normalize = (value: string) => String(value || '').toLowerCase().replace(/[_-]+/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const occurrence = (text: string, term: string) => {
   const normalizedTerm = normalize(term);
   const index = (` ${text} `).indexOf(` ${normalizedTerm} `);
   return index < 0 ? -1 : Math.max(0, index - 1);
@@ -11,7 +11,7 @@ const matches = (text: string, map: Record<string, string[]>) => Object.entries(
   return found ? [{ name, ...found }] : [];
 }).sort((a, b) => a.position - b.position);
 
-export function interpretPrompt(prompt) {
+export function interpretPrompt(prompt: string) {
   const text = normalize(prompt);
   const intentMatches = matches(text, catalog);
   const outputMatches = matches(text, outputs);

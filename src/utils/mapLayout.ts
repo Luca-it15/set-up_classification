@@ -1,8 +1,12 @@
-export const nodeSize=item=>item.kind==='tool'?{width:222,height:94}:{width:236,height:86};
+import type { LinkRow } from "../domain.ts";
+type Point = { x: number; y: number }
+type Box = Point & { width: number; height: number; top: number }
+type LayoutNode = { id: string; kind?: string }
+export const nodeSize=(item: {kind?:string})=>item.kind==='tool'?{width:222,height:94}:{width:236,height:86};
 
-export function ecosystem(tools,groups,narrow=false) {
-  const positions=new Map();
-  const column=(items,x,step)=>items.forEach((item,i)=>{
+export function ecosystem(tools: LayoutNode[],groups: LayoutNode[],narrow=false) {
+  const positions=new Map<string,Point>();
+  const column=(items: LayoutNode[],x: number,step: number)=>items.forEach((item,i)=>{
     const y=(i-(items.length-1)/2)*step;
     const inset=x && items.length>2?Math.abs(y)*.18:0;
     positions.set(item.id,{x:x-Math.sign(x)*inset-nodeSize(item).width/2,y:y-nodeSize(item).height/2});
@@ -30,33 +34,48 @@ export function ecosystem(tools,groups,narrow=false) {
 }
 
 // Round ELK's obstacle-aware routes without moving their ports.
-function rounded(points) {
-  const near=(a,b)=>{
+function rounded(points: {x:number;y:number}[]) {
+  const near=(a: Point,b: Point)=>{
     const t=Math.min(.48,18/(Math.hypot(a.x-b.x,a.y-b.y)||1));
     return (a.x+(b.x-a.x)*t)+' '+(a.y+(b.y-a.y)*t);
   };
-  const last=points.at(-1);
+  const last=points[points.length-1];
   return 'M'+points[0].x+' '+points[0].y+points.slice(1,-1).map((p,i)=>
     ' L'+near(p,points[i])+' Q'+p.x+' '+p.y+' '+near(p,points[i+2])).join('')+' L'+last.x+' '+last.y;
 }
 
-export async function layered(nodes,edges,direction) {
-  const {default:ELK}=await import('elkjs/lib/elk.bundled.js');
-  const graph=await new ELK().layout({id:'root',layoutOptions:{
+// The file:// viewer must keep its own engine. The web app loads a single
+// worker on demand so the main thread remains available during layout.
+async function createEngine() {
+  if (import.meta.env.MODE === 'standalone') {
+    const { default: ELK } = await import('elkjs/lib/elk.bundled.js')
+    return new ELK()
+  }
+  const [{ default: ELK }, { default: workerUrl }] = await Promise.all([
+    import('elkjs/lib/elk-api.js'),
+    import('elkjs/lib/elk-worker.min.js?url')
+  ])
+  return new ELK({ workerUrl })
+}
+let engine: ReturnType<typeof createEngine> | undefined
+
+export async function layered(nodes: LayoutNode[],edges: LinkRow[],direction: string) {
+  const elk=await (engine ??= createEngine().catch(error=>{engine=undefined;throw error}));
+  const graph:import('elkjs/lib/elk-api').ElkNode=await elk.layout({id:'root',layoutOptions:{
     'elk.algorithm':'layered','elk.direction':direction,'elk.edgeRouting':'ORTHOGONAL',
     'elk.spacing.nodeNode':'32','elk.layered.spacing.nodeNodeBetweenLayers':'88',
     'elk.layered.nodePlacement.strategy':'NETWORK_SIMPLEX'
-  },children:nodes.map(n=>({id:n.id,...nodeSize(n),layoutOptions:n.kind==='tool'&&direction==='DOWN'?{'elk.layered.layering.layerConstraint':'FIRST'}:{}})),
+  },children:nodes.map(n=>({id:n.id,...nodeSize(n),layoutOptions:n.kind==='tool'&&direction==='DOWN'?{'elk.layered.layering.layerConstraint':'FIRST'}:undefined})),
     edges:edges.map(e=>({id:e.id,sources:[e.source_id],targets:[e.target_id]}))});
-  const paths=new Map();
-  for(const edge of graph.edges) {
+  const paths=new Map<string,string>();
+  for(const edge of graph.edges??[]) {
     const s=edge.sections?.[0];
     if(s)paths.set(edge.id,rounded([s.startPoint,...(s.bendPoints||[]),s.endPoint]));
   }
-  return {positions:new Map(graph.children.map(n=>[n.id,{x:n.x,y:n.y}])),paths};
+  return {positions:new Map((graph.children??[]).map(n=>[n.id,{x:n.x??0,y:n.y??0}])),paths};
 }
 
-export function radialPath(a,b,lane) {
+export function radialPath(a: Box,b: Box,lane: number) {
   const x=a.x+a.width/2,y=a.y+a.height/2,u=b.x+b.width/2,v=b.y+b.height/2;
   const dir=Math.sign(u-x);
   if(Math.abs(x-u)<1&&Math.abs(v-y)<=230){

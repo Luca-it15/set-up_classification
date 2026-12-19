@@ -1,3 +1,4 @@
+import type { Fields } from "../../src/domain.ts";
 import path from 'node:path';
 
 const chatDirectory = /^(?:sessions?|chats?|conversations?)$/i;
@@ -5,7 +6,7 @@ const sensitiveDirectory = /^(?:secrets?|credentials?|\.secrets?|\.ssh)$/i;
 const sensitiveFile = /^(?:\.env(?:\..+)?|auth\.json|\.?credentials?\.[a-z0-9]+|secrets?\.[a-z0-9]+|id_(?:rsa|ed25519|ecdsa)|[^/]+\.(?:pem|key|p12|pfx))$/i;
 const privateKeyBlock = /-----BEGIN (?:[A-Z ]* )?PRIVATE KEY-----[\s\S]*?-----END (?:[A-Z ]* )?PRIVATE KEY-----/g;
 
-export function sensitiveRelativePath(relative) {
+export function sensitiveRelativePath(relative: string) {
   const segments = String(relative || '').replaceAll('\\', '/').split('/').filter(Boolean);
   return segments.some((segment, index) =>
     (index < segments.length - 1 && ((index === 0 || (index === 1 && /^\.(?:codex|copilot|claude)$/i.test(segments[0]))) && chatDirectory.test(segment) || sensitiveDirectory.test(segment))) ||
@@ -13,7 +14,7 @@ export function sensitiveRelativePath(relative) {
   );
 }
 
-export function isSensitiveSource(file, roots) {
+export function isSensitiveSource(file: Fields, roots: string[]) {
   if (sensitiveRelativePath(file?.localRelative)) return true;
   if (!file?.linkTarget) return false;
   const owner = roots.find(root => {
@@ -23,7 +24,7 @@ export function isSensitiveSource(file, roots) {
   return owner ? sensitiveRelativePath(path.relative(owner, file.linkTarget)) : true;
 }
 
-export function redactSensitiveText(input, { anonymized = false, roots = [] } = {}) {
+export function redactSensitiveText(input: string, { anonymized = false, roots = [] }: {anonymized?:boolean;roots?:string[]} = {}) {
   let value = String(input ?? '');
   value = value.replace(privateKeyBlock, '[REDACTED_PRIVATE_KEY]');
   // Preserve line breaks and JSON syntax while hiding arbitrary environment and header values.

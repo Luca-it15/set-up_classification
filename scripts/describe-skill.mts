@@ -1,3 +1,4 @@
+import type { Fields, Report } from "../src/domain.ts";
 import {validateAwdfDocument} from './validate-awdf.mts';
 import {orderedHistory} from '../src/utils/graphHistory.ts';
 import fs from 'node:fs';
@@ -18,6 +19,7 @@ async function buildViewer() {
   const result = await build({
     root: runtime,
     configFile: false,
+    mode: 'standalone',
     publicDir: false,
     logLevel: 'silent',
     plugins: [react()],
@@ -34,11 +36,11 @@ async function buildViewer() {
   const output = (Array.isArray(result) ? result : [result]).flatMap(bundle => 'output' in bundle ? bundle.output : []);
   const script = output.find(item => item.type === 'chunk' && item.isEntry);
   const stylesheet = output.find(item => item.type === 'asset' && item.fileName.endsWith('.css'));
-  if (!script || !stylesheet || output.length !== 2) throw Error('Il visualizzatore richiede asset esterni.');
-  return { script: script.code.replace(/<\/script/gi, '<\\/script'), css: stylesheet.source };
+  if (script?.type!=="chunk" || stylesheet?.type!=="asset" || output.length !== 2) throw Error('Il visualizzatore richiede asset esterni.');
+  return { script: script.code.replace(/<\/script/gi, '<\\/script'), css: typeof stylesheet.source==="string"?stylesheet.source:new TextDecoder().decode(stylesheet.source) };
 }
 
-function renderHtml(report, viewer, { script, css }, history) {
+function renderHtml(report: Report, viewer: Fields, { script, css }: { script: string; css: string }, history: Report[]) {
   // The scanned sources are data. Escaping all "<" keeps even closing tags in the JSON block.
   const data = JSON.stringify({ report, viewer, history }).replaceAll('<', '\\u003c');
   return `<!doctype html>
@@ -78,7 +80,7 @@ try {
   }
   const extraFolders = (values.folder ?? []).map(folder => fs.realpathSync(folder));
   if (values.host) {
-    const personalFolder = path.join(os.homedir(), personalFolders[values.host]);
+    const personalFolder = path.join(os.homedir(), personalFolders[values.host as keyof typeof personalFolders]);
     const info = fs.statSync(personalFolder, { throwIfNoEntry: false });
     if (info?.isDirectory()) extraFolders.push(personalFolder);
     else console.warn(`Cartella personale del client non disponibile: ${personalFolder}`);
@@ -117,7 +119,7 @@ try {
       render: () => renderHtml(report, settings.viewer, assets, orderedHistory(report,history).slice(0,-1))
     })
   });
-} catch (error) {
+} catch (cause) { const error = cause instanceof Error ? cause : new Error(String(cause));
   console.error(error.message);
   process.exitCode = 1;
 }

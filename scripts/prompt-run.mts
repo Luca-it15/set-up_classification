@@ -16,4 +16,4 @@ try{
   else if(command==='review')setInstructionReviews(target,args[0],JSON.parse(fs.readFileSync(args[1],'utf8')));
   else if(command==='finalize')console.log(JSON.stringify(finalizeRun(target,args[0])));
   else throw Error('Uso: prompt-run.mts begin|hook|phase|review|finalize directory ...');
-}catch(error){console.error(error.message);process.exitCode=command==='hook'?0:1;}
+}catch(cause){ const error = cause instanceof Error ? cause : new Error(String(cause)); console.error(error.message);process.exitCode=command==='hook'?0:1;}

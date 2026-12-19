@@ -1,3 +1,4 @@
+import type { Fields } from "../src/domain.ts";
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,7 +11,7 @@ try {
   } else if(command==='adopt') {
     const candidate=JSON.parse(fs.readFileSync(file,'utf8'));
     if(candidate.update_status!=='sources_reviewed'||!/^\d+\.\d+\.\d+$/.test(candidate.version)||candidate.minimum_coverage!==0.7||JSON.stringify(candidate.dimensions)!==JSON.stringify(DIMENSIONS))throw Error('Versione nuova, copertura 70%, dimensioni e revisione esplicita delle fonti richieste');
-    if(!Array.isArray(candidate.criteria)||new Set(candidate.criteria.map(row=>row.id)).size!==candidate.criteria.length||DIMENSIONS.some(d=>!candidate.criteria.some(row=>row.dimension===d)))throw Error('Criteri incompleti o duplicati');
+    if(!Array.isArray(candidate.criteria)||new Set(candidate.criteria.map((row: Fields)=>row.id)).size!==candidate.criteria.length||DIMENSIONS.some(d=>!candidate.criteria.some((row: Fields)=>row.dimension===d)))throw Error('Criteri incompleti o duplicati');
     for(const row of candidate.criteria) {
       if(!DIMENSIONS.includes(row.dimension)||row.weight!==1||!row.version||!['project_recommendation','tool_requirement'].includes(row.classification)||![0,25,50,75,100].every(level=>row.rubric?.[level]?.trim())||!row.sources?.length)throw Error('Rubrica o criterio non valido');
       for(const source of row.sources) {
@@ -29,4 +30,4 @@ try {
     fs.writeFileSync(fileURLToPath(new URL('../src/evaluator/catalog-registry.ts',import.meta.url)),registry);
   } else throw Error('Comando catalogo non supportato');
   console.log(command==='adopt'?'Nuova versione adottata; versioni precedenti conservate.':'Candidato esportato: revisiona fonti e rubriche prima di adottarlo.');
-} catch(error) { console.error(error.message);process.exitCode=1; }
+} catch(cause) { const error = cause instanceof Error ? cause : new Error(String(cause));  console.error(error.message);process.exitCode=1; }

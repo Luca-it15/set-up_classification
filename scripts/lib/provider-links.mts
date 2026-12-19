@@ -1,5 +1,5 @@
 // Extract a supported scalar subset of TOML; no runtime or syntax-validity claim.
-function scalars(text) {
+function scalars(text: string) {
   let section = '';
   const values = [];
   for (const [index, line] of text.split(/\r?\n/).entries()) {
@@ -11,14 +11,14 @@ function scalars(text) {
   }
   return values;
 }
-export function safeEndpoint(value) {
+export function safeEndpoint(value: string) {
   try {
     const url = new URL(value.includes('://') ? value : `http://${value}`);
     if (!['http:', 'https:'].includes(url.protocol)) return null;
     return `${url.protocol}//${url.host}${url.pathname}`;
   } catch { return null; }
 }
-export function providerEntries(text, peers = []) {
+export function providerEntries(text: string, peers: {path:string;content:string}[] = []) {
   const values = scalars(text);
   const selected = values.filter(item => item.section === '' && ['model_provider', 'openai_provider'].includes(item.key));
   if (selected.length !== 1) return [];

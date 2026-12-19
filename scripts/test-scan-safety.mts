@@ -1,3 +1,4 @@
+import type { Fields } from "../src/domain.ts";
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -62,12 +63,12 @@ assert.equal(run.status, 0, run.stderr);
 const reportText = fs.readFileSync(output, 'utf8');
 const report = JSON.parse(reportText);
 const snapshot = report.extensions['org.awdf.description'].snapshot;
-assert.ok(snapshot.files.some(file => file.path.endsWith('.codex/config.toml')));
-assert.ok(snapshot.files.some(file => file.path.endsWith('.mcp.json')));
-assert.ok(snapshot.files.some(file => file.path.endsWith('settings.yaml') && file.content.includes('password: [REDACTED]')));
+assert.ok(snapshot.files.some((file: Fields) => file.path.endsWith('.codex/config.toml')));
+assert.ok(snapshot.files.some((file: Fields) => file.path.endsWith('.mcp.json')));
+assert.ok(snapshot.files.some((file: Fields) => file.path.endsWith('settings.yaml') && file.content.includes('password: [REDACTED]')));
 assert.deepEqual(verifySnapshot(snapshot), []);
 assert.ok(report.evidence.length > 0);
-assert.ok(report.evidence.every(item => typeof item.sensitive === 'boolean'));
+assert.ok(report.evidence.every((item: Fields) => typeof item.sensitive === 'boolean'));
 const fullOutput = path.join(temp, 'report-full.json');
 const fullRun = spawnSync(process.execPath, ['scripts/describe-setup.mts', workspace, fullOutput, settingsPath], { encoding: 'utf8' });
 assert.equal(fullRun.status, 0, fullRun.stderr);
@@ -75,8 +76,8 @@ const fullReport = JSON.parse(fs.readFileSync(fullOutput, 'utf8'));
 for (const key of ['org.awdf.description']) {
   assert.deepEqual(verifySnapshot(fullReport.extensions[key].snapshot), [], key);
 }
-assert.ok(snapshot.excluded_paths.some(item => item.path.endsWith('.env') && item.code === 'SENSITIVE_PATH'));
-assert.ok(snapshot.excluded_paths.some(item => item.path.endsWith('secrets') && item.code === 'SENSITIVE_PATH'));
+assert.ok(snapshot.excluded_paths.some((item: Fields) => item.path.endsWith('.env') && item.code === 'SENSITIVE_PATH'));
+assert.ok(snapshot.excluded_paths.some((item: Fields) => item.path.endsWith('secrets') && item.code === 'SENSITIVE_PATH'));
 assert.doesNotMatch(reportText, /ghp_|ABCDEFGHIJKLMNOPQRSTUVWXYZ123456|hunter2/);
 assert.doesNotMatch(reportText, new RegExp(workspace.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'));
 console.log('scan safety: ok');

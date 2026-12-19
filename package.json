@@ -53,7 +53,7 @@
     "skill:install:github_copilot": "node scripts/install-skill.mts github_copilot",
     "recorder:prepare:github_copilot": "node scripts/prepare-recorder.mts github_copilot",
     "skill:install:all": "node scripts/install-skill.mts all",
-    "typecheck": "tsc --noEmit && tsc -p tsconfig.strict.json",
+    "typecheck": "tsc --noEmit",
     "lint": "eslint src scripts server.mts",
     "format": "prettier --write src/graph",
     "format:check": "prettier --check src/graph"

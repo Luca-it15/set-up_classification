@@ -1,29 +1,30 @@
+import type { Fields, Report } from "../domain.ts";
 import { useRef, useState } from 'react';
 import { t } from '../i18n/index.ts';
 import { SETUP_COMPONENT_TYPES } from '../data.ts';
 import { BUILDER_HOSTS, newBuilderComponent, componentToBuilder, validateBuilder, buildInstructions } from '../utils/setupBuilder.ts';
 import { saveText } from '../utils/download.ts';
 
-export function SetupBuilder({ draft, setDraft, report, stored, setNotice }) {
-  const [errors, setErrors] = useState({});
+export function SetupBuilder({ draft, setDraft, report, stored, setNotice }: { draft: import("../utils/setupBuilder.ts").BuilderDraft; setDraft: React.Dispatch<React.SetStateAction<import("../utils/setupBuilder.ts").BuilderDraft>>; report: Pick<Report,"components">; stored: boolean; setNotice: (message:string)=>void }) {
+  const [errors, setErrors] = useState<Record<string,string>>({});
   const [selected, setSelected] = useState('');
-  const [removed, setRemoved] = useState(null);
-  const form = useRef(null);
+  const [removed, setRemoved] = useState<{index:number;item:import("../utils/setupBuilder.ts").BuilderComponent}|null>(null);
+  const form = useRef<HTMLFormElement>(null);
   const host = BUILDER_HOSTS.find(item => item.id === draft.tool);
-  const update = patch => { setDraft(value => ({ ...value, ...patch })); setErrors({}); };
-  const change = (id, patch) => update({ components: draft.components.map(item => item.id === id ? { ...item, ...patch } : item) });
-  const append = item => { update({ components: [...draft.components, item] }); requestAnimationFrame(() => document.getElementById(item.id + '-name')?.focus()); };
+  const update = (patch: Fields) => { setDraft(value => ({ ...value, ...patch })); setErrors({}); };
+  const change = (id: string, patch: Fields) => update({ components: draft.components.map(item => item.id === id ? { ...item, ...patch } : item) });
+  const append = (item: Fields) => { update({ components: [...draft.components, item] }); requestAnimationFrame(() => document.getElementById(item.id + '-name')?.focus()); };
   const candidates = report.components.filter(item => item.subtype !== 'reference_ai_coding_tool');
   const valid = !Object.keys(validateBuilder(draft)).length;
   const preview = valid ? buildInstructions(draft).content : '';
-  const fieldError = key => errors[key] ? <small className="field-error" id={'error-' + key}>{errors[key]}</small> : null;
-  const validation = key => ({ 'aria-invalid': Boolean(errors[key]), 'aria-describedby': errors[key] ? 'error-' + key : undefined, 'data-error-key': key });
-  const submit = event => {
+  const fieldError = (key: string) => errors[key] ? <small className="field-error" id={'error-' + key}>{errors[key]}</small> : null;
+  const validation = (key: string) => ({ 'aria-invalid': Boolean(errors[key]), 'aria-describedby': errors[key] ? 'error-' + key : undefined, 'data-error-key': key });
+  const submit = (event: React.FormEvent) => {
     event.preventDefault();
     const nextErrors = validateBuilder(draft);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) {
-      requestAnimationFrame(() => { const invalid = form.current.querySelector('[aria-invalid="true"]'); invalid?.focus(); invalid?.scrollIntoView({ block: 'center', behavior: 'instant' }); });
+      requestAnimationFrame(() => { const invalid = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]'); invalid?.focus(); invalid?.scrollIntoView({ block: 'center', behavior: 'instant' }); });
       return;
     }
     try { const result = buildInstructions(draft); saveText(result.content, result.filename, 'text/markdown;charset=utf-8'); setNotice(t('File di istruzioni generato.') + ' ' + result.filename); }
@@ -55,9 +56,9 @@ export function SetupBuilder({ draft, setDraft, report, stored, setNotice }) {
           <div className="feature-actions"><button type="button" {...validation('components')} onClick={() => append(newBuilderComponent())}>{t('Aggiungi componente')}</button>{removed && <button type="button" className="ghost" onClick={() => { const items = [...draft.components]; items.splice(Math.min(removed.index, items.length), 0, removed.item); update({ components: items }); setRemoved(null); }}>{t('Annulla rimozione')}</button>}</div>
         </section>
       </div>
-      <aside className="builder-preview feature-panel"><div className="preview-file"><span>{t('Anteprima del file')}</span><strong>{host.filename}</strong></div><p>{t('Salva il file nella radice del progetto. Rivedilo prima di unirlo a istruzioni già presenti.')}</p>
+      <aside className="builder-preview feature-panel"><div className="preview-file"><span>{t('Anteprima del file')}</span><strong>{host?.filename}</strong></div><p>{t('Salva il file nella radice del progetto. Rivedilo prima di unirlo a istruzioni già presenti.')}</p>
         <pre tabIndex={0} aria-label={t('Anteprima istruzioni')}>{preview || t('Completa nome e componenti per visualizzare le istruzioni.')}</pre>
-        <button type="submit">{t('Scarica')} {host.filename}</button><p className="builder-note">{t('Il file collega le risorse al tool; non installa plugin né configura MCP.')}</p>
+        <button type="submit">{t('Scarica')} {host?.filename}</button><p className="builder-note">{t('Il file collega le risorse al tool; non installa plugin né configura MCP.')}</p>
       </aside>
     </form>
   </section>;

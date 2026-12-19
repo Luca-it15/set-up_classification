@@ -5,8 +5,8 @@ import {fileURLToPath} from 'node:url';
 export const RUNTIME_ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 export const CLIENTS=['codex','claude_code','github_copilot'];
 export const SKILLS=['awdf-describe','awdf-assess','awdf-prompt-evaluate'];
-export function parseInstallOptions(args) {
-  const tool=args[0]&&!args[0].startsWith('--')?args.shift():'all';
+export function parseInstallOptions(args: string[]) {
+  const tool=args[0]&&!args[0].startsWith('--')?args.shift()!:'all';
   const options: { tool: string; scope: string; workspace: string; dryRun: boolean; existingOnly?: boolean; skills?: string[] } = {tool,scope:'user',workspace:RUNTIME_ROOT,dryRun:false};
   for(const flag of args) {
     if(flag.startsWith('--scope='))options.scope=flag.slice(8);
@@ -56,4 +56,4 @@ Runtime repository: ${RUNTIME_ROOT.replaceAll('\\','/')}; resolve catalog/schema
 if(process.argv[1]===fileURLToPath(import.meta.url))try{
   const options=parseInstallOptions(process.argv.slice(2));
   for(const result of installSkills(options))console.log(`${options.dryRun?'PREVIEW ':''}${result.client}: ${result.target}`);
-}catch(error){console.error(error.message);process.exitCode=1;}
+}catch(cause){ const error = cause instanceof Error ? cause : new Error(String(cause)); console.error(error.message);process.exitCode=1;}

@@ -1,3 +1,4 @@
+import type { Fields } from "../src/domain.ts";
 import fs from 'node:fs';
 import path from 'node:path';
 import {parseArgs} from 'node:util';
@@ -5,7 +6,7 @@ import {createHash} from 'node:crypto';
 import {validateAwdfDocument} from './validate-awdf.mts';
 import {inspectSetup,sourceNote} from '../src/evaluator/aiSef.ts';
 
-function readReport(file) {
+function readReport(file: string) {
   const report=JSON.parse(fs.readFileSync(file,'utf8'));
   const errors=validateAwdfDocument(report);
   if(errors.length) throw Error(errors.join('\n'));
@@ -13,7 +14,7 @@ function readReport(file) {
 }
 
 // Publish a technical source only. The AI-SEF skill maintains governance records.
-function register(root,setup,result) {
+function register(root: string,setup: string,result: Fields) {
   const base=fs.realpathSync(root);
   for(const entry of ['AGENTS_WIKI.md','index.md','raw','raw/sources','wiki','wiki/sources']) {
     const target=path.join(base,entry);
@@ -44,5 +45,5 @@ try {
   const result=inspectSetup(readReport(positionals[0]),values.previous?readReport(values.previous):null,
     values.policy?JSON.parse(fs.readFileSync(values.policy,'utf8')):{},values.context?JSON.parse(fs.readFileSync(values.context,'utf8')):null);
   if(values['setup-id'] && result.materiality.current && values['setup-id']!==result.materiality.current.setup_id)throw Error('Setup ID discordante');
-  console.log(JSON.stringify(values['wiki-root']?register(values['wiki-root'],values['setup-id'],result):result,null,2));
-} catch(error) { console.error(error.message);process.exitCode=1; }
+  console.log(JSON.stringify(values['wiki-root']?register(values['wiki-root'],values['setup-id']!,result):result,null,2));
+} catch(cause) { const error = cause instanceof Error ? cause : new Error(String(cause));  console.error(error.message);process.exitCode=1; }

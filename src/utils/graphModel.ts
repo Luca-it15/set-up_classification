@@ -1,3 +1,4 @@
+import type { Fields, LinkRow, Report } from "../domain.ts";
 import { CATEGORY_META } from '../data.ts';
 import { categoryFor, isVisibleSetupComponent } from './appUtils.ts';
 import { relationKind } from '../evaluator/contracts.ts';
@@ -9,13 +10,13 @@ type GraphComponent = {
   parent_id?: string;
   kind?: string;
   subtype?: string;
-  properties?: { tool_id?: string; disabled?: boolean; connection_ready?: boolean };
+  properties?: Fields; description?: string|null;
 };
 
 type GraphContract = { status: string; target_id: string; tool_id: string; source_path?: string; line?: number };
 
 // Preserve exact endpoints in the data; aggregate only their visual projection.
-export function buildGraphModel(report) {
+export function buildGraphModel(report: Report) {
   const components = report.components || [];
   const byId = new Map<string, GraphComponent>(components.map(item => [item.id, item]));
   const contracts = report.extensions['org.awdf.description'].snapshot.static_contracts.records;
@@ -26,12 +27,12 @@ export function buildGraphModel(report) {
     if (kind !== 'contractual') return true;
     const contract = byContract.get(item.properties?.contract_id);
     return contract?.status === 'contract_present' && contract.target_id === item.target_id
-      && byId.get(item.source_id).properties?.tool_id === contract.tool_id;
+      && byId.get(item.source_id)?.properties?.tool_id === contract.tool_id;
   });
   const tools = components.filter(item => item.subtype === 'reference_ai_coding_tool' || (item.properties?.tool_id && (!item.kind || item.kind === 'tool')));
-  const instructionReferences = (report.extensions?.['ai-setup-classifier.instruction-links']?.data?.references || []).filter(item => item.binding === true);
-  const referencedIds = new Set(instructionReferences.map(item => item.target_id).filter(id => byId.has(id)));
-  const referenceRelations = [];
+  const instructionReferences = (report.extensions?.['ai-setup-classifier.instruction-links']?.data?.references || []).filter((item: Fields) => item.binding === true);
+  const referencedIds = new Set<string>(instructionReferences.map((item: Fields) => item.target_id).filter((id: string) => byId.has(id)));
+  const referenceRelations:LinkRow[] = [];
   const referenceKeys = new Set();
   for (const reference of instructionReferences) {
     const tool = tools.find(item => item.properties?.tool_id === reference.tool_id);
@@ -46,7 +47,7 @@ export function buildGraphModel(report) {
       properties: { relation_kind: 'structural', instruction_path: reference.source_path, line: reference.line, excerpt: reference.excerpt, derivation: 'instruction_reference', referenced_in_instructions: true }
     });
   }
-  const availableRelations = [];
+  const availableRelations:LinkRow[] = [];
   for (const skill of components.filter(item => item.kind === 'skill' && item.subtype !== 'skill_collection')) {
     if (skill.properties?.disabled === true || skill.properties?.enabled === false || skill.activation?.mode === 'disabled') continue;
     const path = (skill.path || '').replaceAll('\\','/').toLowerCase();
@@ -81,7 +82,7 @@ export function buildGraphModel(report) {
       || (item.subtype === 'documentation_collection' && !linkedIds.has(item.id) && !referencedIds.has(item.id))) continue;
     // A skill definition and its support files describe one element, not additional skills.
     if (item.subtype === 'agent_skill_artifact' || (/_collection$/.test(item.subtype || '') && item.subtype !== 'documentation_collection') || item.subtype === 'custom_agents') continue;
-    const category = categoryFor(item), id = 'group:'+category, meta = CATEGORY_META[category] || CATEGORY_META.other;
+    const category = categoryFor(item), id = 'group:'+category, meta = CATEGORY_META[category as keyof typeof CATEGORY_META] || CATEGORY_META.other;
     if (!groups.has(id)) groups.set(id,{id,name:meta.label,description:meta.description,kind:'group',category,properties:{setup_category:category},items:[]});
     groups.get(id).items.push(item); groupFor.set(item.id,id);
   }
@@ -90,20 +91,20 @@ export function buildGraphModel(report) {
 
 // Project instructions through the document that actually contains the directive.
 // Keep report IDs and the original consumer for the evidence panel and tool filters.
-export function mapRelations(report, model, includeConditional=false) {
+export function mapRelations(report: Report, model: ReturnType<typeof buildGraphModel>, includeConditional=false) {
   const {instruction_sources:sources}=report.extensions['org.awdf.description'];
   const applicable=new Map<string, string[]>(sources.map(source=>[source.path,source.applicable_tool_ids]));
   const documents=new Map<string, GraphComponent>(model.components.filter(c=>c.kind==='document').map(c=>[c.path,c]));
-  const conditional=[];
-  function project(edge) {
+  const conditional: LinkRow[]=[];
+  function project(edge: LinkRow) {
     const source=model.byId.get(edge.source_id), target=model.byId.get(edge.target_id);
     const tool=source?.properties?.tool_id;
-    if(!tool || source.kind!=='tool')return edge;
-    if(edge.type==='configured_by' && target.kind==='document' && applicable.has(target.path)){
+    if(!target||!tool || source.kind!=='tool')return edge;
+    if(edge.type==='configured_by' && target.kind==='document' && target.path && applicable.has(target.path)){
       const bindings=target.properties?.recognizedBy || [];
       const own=target.properties?.attributionMode==='exclusive' &&
-        bindings.some(b=>b.tool===tool && b.validity?.applicability!=='not_applicable');
-      if(!own && !applicable.get(target.path).includes(tool)){
+        bindings.some((b: Fields)=>b.tool===tool && b.validity?.applicability!=='not_applicable');
+      if(!own && !applicable.get(target.path)?.includes(tool)){
         conditional.push(edge);
         if(!includeConditional)return null;
         return {...edge,properties:{...edge.properties,conditional:true}};
@@ -116,14 +117,14 @@ export function mapRelations(report, model, includeConditional=false) {
     return {...edge,source_id:origin.id,properties:{...edge.properties,
       instruction_path:path,line:record?.line??edge.properties?.line,consumer_id:source.id}};
   }
-  const relations=model.relations.map(project).filter(Boolean);
-  const referenceRelations=model.referenceRelations.map(project).filter(Boolean);
+  const relations=model.relations.map(project).filter(e=>e!==null);
+  const referenceRelations=model.referenceRelations.map(project).filter(e=>e!==null);
   return {...model,relations,referenceRelations,conditional};
 }
 
 // Follow only evidenced, usable links from one AI tool. Parent containers preserve
 // navigation; they do not make unrelated siblings part of the selected tool.
-export function toolScope(model, toolId) {
+export function toolScope(model: ReturnType<typeof buildGraphModel>, toolId: string) {
   const toolIds = new Set(model.tools.map(item => item.id));
   if (!toolIds.has(toolId)) return { connectedIds: new Set(), referencedIds: new Set(), visibleIds: new Set(), relations: [] };
   const operational = [...model.relations, ...model.availableRelations].filter(edge =>
@@ -141,7 +142,7 @@ export function toolScope(model, toolId) {
       if (!connectedIds.has(edge.target_id)) { connectedIds.add(edge.target_id); changed = true; }
     }
   }
-  const referencedIds = new Set((model.instructionReferences || []).filter(item => item.tool_id === model.byId.get(toolId)?.properties?.tool_id).map(item => item.target_id).filter(id => model.byId.has(id)));
+  const referencedIds = new Set<string>((model.instructionReferences || []).filter((item: Fields) => item.tool_id === model.byId.get(toolId)?.properties?.tool_id).map((item: Fields) => item.target_id).filter((id: string) => model.byId.has(id)));
   const visibleIds = new Set([...connectedIds, ...referencedIds]);
   for (const item of model.components) {
     let parent = item.parent_id;
@@ -165,14 +166,14 @@ export function toolScope(model, toolId) {
   return { connectedIds, referencedIds, visibleIds, relations };
 }
 
-export function discoveredWikis(model) {
+export function discoveredWikis(model: ReturnType<typeof buildGraphModel>) {
   return model.components.filter(item =>
     (['documentation_collection', 'declared_workflow_resource'].includes(item.subtype) || item.kind === 'knowledge_base') &&
     /(?:^|[^a-z])wiki(?:$|[^a-z])/i.test([item.name, item.path].join(' '))
   );
 }
 
-export function layoutGraph(nodes, relations, toolIds, primaryId = null) {
+export function layoutGraph(nodes: Fields[], relations: LinkRow[], toolIds: string[], primaryId: string|null = null) {
   const primaryIds = Array.isArray(primaryId) ? primaryId : primaryId ? [primaryId] : [];
   const hubs = nodes.filter(node => primaryIds.includes(node.id));
   const positions = new Map();
@@ -188,7 +189,7 @@ export function layoutGraph(nodes, relations, toolIds, primaryId = null) {
   });
   return { positions, width, height };
 }
-export function graphEdgePath(a, b) {
+export function graphEdgePath(a: Fields, b: Fields) {
   const ac = {x:a.x+a.width/2,y:a.y+a.height/2}, bc = {x:b.x+b.width/2,y:b.y+b.height/2};
   const dx=bc.x-ac.x,dy=bc.y-ac.y;
   if (!dx && !dy) return 'M'+(a.x+a.width)+','+ac.y+' C'+(a.x+a.width+70)+','+(ac.y-90)+' '+(a.x+a.width+70)+','+(ac.y+90)+' '+(a.x+a.width)+','+(ac.y+12);
@@ -198,7 +199,7 @@ export function graphEdgePath(a, b) {
   return 'M'+x1+','+y1+' C'+(x1+(x2-x1)*.45)+','+y1+' '+(x2-(x2-x1)*.45)+','+y2+' '+x2+','+y2;
 }
 
-export function projectGroupEdges(relations, groupFor, shownIds) {
+export function projectGroupEdges(relations: LinkRow[], groupFor: Map<string,string>, shownIds: Set<string>) {
   const bundles = new Map();
   for (const edge of relations) {
     const source = shownIds.has(edge.source_id) ? edge.source_id : groupFor.get(edge.source_id);
@@ -214,7 +215,7 @@ export function projectGroupEdges(relations, groupFor, shownIds) {
 
 // Draw a route once, even when the same directive supplies several kinds
 // of evidence. A kind filter is applied before this projection.
-export function mapRoutes(relations,groupFor,shownIds) {
+export function mapRoutes(relations: LinkRow[],groupFor: Map<string,string>,shownIds: Set<string>) {
   const priority=['observed','contractual','configured','available','structural'];
   const routes=new Map();
   for(const edge of projectGroupEdges(relations,groupFor,shownIds)){

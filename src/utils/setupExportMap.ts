@@ -1,15 +1,16 @@
+import type { Fields, LinkRow, Report } from "../domain.ts";
 import { graphEdgePath } from './graphModel.ts';
 import { relationKind } from '../evaluator/contracts.ts';
 import { t } from '../i18n/index.ts';
 
-const safeHex = (value, fallback) => /^#[\da-f]{3}(?:[\da-f]{3})?$/i.test(value || '') ? value : fallback;
-const mix = (first, second, amount) => {
-  const expand = value => value.length === 4 ? '#' + [...value.slice(1)].map(char => char + char).join('') : value;
+const safeHex = (value: string, fallback: string) => /^#[\da-f]{3}(?:[\da-f]{3})?$/i.test(value || '') ? value : fallback;
+const mix = (first: string, second: string, amount: number) => {
+  const expand = (value: string) => value.length === 4 ? '#' + [...value.slice(1)].map(char => char + char).join('') : value;
   const a = expand(first), b = expand(second);
   return '#' + [1, 3, 5].map(index => Math.round(parseInt(a.slice(index, index + 2), 16) * (1 - amount) + parseInt(b.slice(index, index + 2), 16) * amount).toString(16).padStart(2, '0')).join('');
 };
 
-export const relationTone = (kind, ink) => {
+export const relationTone = (kind: string, ink: string) => {
   const light = ink === '#000000';
   return ({
     contractual: light ? '#087a9b' : '#22d3ee',
@@ -20,7 +21,7 @@ export const relationTone = (kind, ink) => {
   })[kind] || (light ? '#526476' : '#91a6bd');
 };
 
-export function createSetupMap({ report, model, nodes, positions, edges, width, height, palette, bg, ink, escapeMarkup, wrap, dash }) {
+export function createSetupMap({ report, model, nodes, positions, edges, width, height, palette, bg, ink, escapeMarkup, wrap, dash }: { report: Report; model: Fields; nodes: Fields[]; positions: Fields; edges: LinkRow[]; width: number; height: number; palette: Fields; bg: string; ink: string; escapeMarkup: (value:unknown)=>string; wrap: (value:string,length:number)=>string[]; dash: (kind:string)=>string }) {
   const esc = escapeMarkup;
   const panel = mix(bg, ink, 0.08);
   const panelTop = mix(bg, ink, 0.12);
@@ -59,9 +60,9 @@ export function createSetupMap({ report, model, nodes, positions, edges, width, 
     if (!box) return;
     const hub = node.kind !== 'group';
     const accent = hub ? hubAccent : safeHex(palette.categories?.[node.category], '#91a6bd');
-    const groupIndex = model.groups.findIndex(group => group.id === node.id);
+    const groupIndex = model.groups.findIndex((group: Fields) => group.id === node.id);
     const componentIndex = report.components.findIndex(item => item.id === node.id);
-    const target = hub ? 'tool-' + model.tools.findIndex(tool => tool.id === node.id) : 'group-' + (groupIndex + 1);
+    const target = hub ? 'tool-' + model.tools.findIndex((tool: Fields) => tool.id === node.id) : 'group-' + (groupIndex + 1);
     if ((hub && componentIndex < 0) || (!hub && groupIndex < 0)) return;
     const x = box.x, y = box.y, w = box.width, h = box.height;
     const label = hub ? t('Tool AI') : t('Gruppo');
@@ -83,7 +84,7 @@ export function createSetupMap({ report, model, nodes, positions, edges, width, 
   return parts.join('');
 }
 
-const kindLabelForEdge = kind => ({
+const kindLabelForEdge = (kind: string) => ({
   contractual: t('Prescritto'),
   configured: t('Configurato'),
   available: t('Disponibile'),

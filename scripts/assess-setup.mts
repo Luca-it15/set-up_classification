@@ -8,4 +8,4 @@ try {
   fs.writeFileSync(output,JSON.stringify(assessment,null,2)+'\n');
   fs.writeFileSync(output.replace(/\.json$/,'')+'.md',assessmentMarkdown(assessment));
   console.log(`Valutazione salvata: ${output}`);
-} catch(error){console.error(error.message);process.exitCode=1;}
+} catch(cause){ const error = cause instanceof Error ? cause : new Error(String(cause)); console.error(error.message);process.exitCode=1;}

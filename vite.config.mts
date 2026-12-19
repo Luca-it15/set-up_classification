@@ -1,0 +1,26 @@
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: "react",
+              test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+            },
+            {
+              name: "graph",
+              test: /node_modules[\\/](@xyflow|d3-[^\\/]+|zustand)[\\/]/,
+            },
+            {
+              name: "validation",
+              test: /node_modules[\\/](ajv|ajv-formats|fast-uri)[\\/]/,
+            },
+          ],
+        },
+      },
+    },
+  },
+});

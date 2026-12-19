@@ -54,7 +54,7 @@ export function configuredSkills(text: string) {
 // unfamiliar settings as declarations instead of guessing their runtime effect.
 export function declaredSettings(text: string) {
   try { const data = JSON.parse(text); if (data && typeof data === 'object') return data; } catch { /* TOML/INI below */ }
-  const values = {};
+  const values:Record<string,unknown> = {};
   let section = '', arrayIndex = 0;
   for (const line of text.split(/\r?\n/)) {
     const header = line.match(/^\s*\[(\[?)(.+?)\]\]?\s*(?:#.*)?$/);

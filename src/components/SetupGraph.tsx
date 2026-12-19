@@ -1,3 +1,4 @@
+import type { Fields, Report } from "../domain.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MarkerType } from "@xyflow/react";
 import { Canvas, useViewport } from "./GraphCanvas.tsx";
@@ -57,7 +58,7 @@ const hints = {
   skills: "Capacità specializzate",
   knowledge_bases: "Fonti e raccolte",
 };
-function ToolOrigins({ item, report }) {
+function ToolOrigins({ item, report }: { item: Fields; report: Report }) {
   if (!item.properties?.tool_id) return null;
   const signals = item.properties.detection_signals || [];
   return (
@@ -70,7 +71,7 @@ function ToolOrigins({ item, report }) {
       </p>
       {signals.length ? (
         <ul>
-          {signals.map((signal, index) => (
+          {signals.map((signal: Fields, index: number) => (
             <li key={index}>
               <code>{signal.path}</code>
               <p>
@@ -85,7 +86,7 @@ function ToolOrigins({ item, report }) {
       ) : (
         <p>{t("Dichiarato nelle impostazioni")}</p>
       )}
-      {(item.evidence_ids || []).map((id) => {
+      {(item.evidence_ids || []).map((id: string) => {
         const evidence = report.evidence.find((record) => record.id === id);
         return (
           evidence && (
@@ -100,8 +101,8 @@ function ToolOrigins({ item, report }) {
     </section>
   );
 }
-const emptyHistory = [];
-export function SetupGraph({ report, palette, history = emptyHistory }) {
+const emptyHistory: Report[] = [];
+export function SetupGraph({ report, palette, history = emptyHistory }: { report: Report; palette: Fields; history?: Report[] }) {
   return (
     <Atlas
       key={report.metadata.report_id}
@@ -111,12 +112,12 @@ export function SetupGraph({ report, palette, history = emptyHistory }) {
     />
   );
 }
-function Atlas({ current, palette, history }) {
+function Atlas({ current, palette, history }: { current: Report; palette: Fields; history: Report[] }) {
   const [versions, setVersions] = useState(() => [...history, current]);
   const [index, setIndex] = useState(history.length);
-  const [reviews, setReviews] = useState({});
+  const [reviews, setReviews] = useState<Record<string,Fields|null>>({});
   const report = versions[index],
-    review = reviews[report.metadata.report_id];
+    review = reviews[report.metadata.report_id as keyof typeof reviews];
   const analysis = useMemo(
     () => graphChanges(report, versions[index - 1], review),
     [versions, index, review],
@@ -125,17 +126,17 @@ function Atlas({ current, palette, history }) {
     [timeline, setTimeline] = useState(history.length > 0);
   const [collapsed, setCollapsed] = useState(false),
     [full, setFull] = useState(false);
-  const [hover, setHover] = useState(null),
-    [hotEdge, setHotEdge] = useState(null);
-  const [layout, setLayout] = useState(null);
+  const [hover, setHover] = useState<string|null>(null),
+    [hotEdge, setHotEdge] = useState<string|null>(null);
+  const [layout, setLayout] = useState<{id:string;error?:string;positions?:Map<string,{x:number;y:number}>;paths?:Map<string,string>}|null>(null);
   const [present, setPresent] = useState(false),
     [mini, setMini] = useState(false);
   const expanded = mode !== "ecosystem",
     governance = mode === "governance";
-  const setExpanded = (value) => setMode(value ? "dependencies" : "ecosystem");
+  const setExpanded = (value: boolean) => setMode(value ? "dependencies" : "ecosystem");
   useEffect(() => {
     if (!full && !present) return;
-    const escape = (e) => {
+    const escape = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         if (present) setPresent(false);
         else setFull(false);
@@ -149,7 +150,7 @@ function Atlas({ current, palette, history }) {
     () => mapRelations(report, buildGraphModel(report), compat),
     [report, compat],
   );
-  const detailRef = useRef(null);
+  const detailRef = useRef<HTMLElement>(null);
   const viewport = useViewport();
   const narrow = parseInt(viewport, 10) < 680;
   const [query, setQuery] = useState(""),
@@ -157,9 +158,9 @@ function Atlas({ current, palette, history }) {
     [kind, setKind] = useState("all");
   const [category, setCategory] = useState("all"),
     [page, setPage] = useState(0);
-  const [selected, setSelected] = useState(null),
-    [relation, setRelation] = useState(null),
-    [bundle, setBundle] = useState([]),
+  const [selected, setSelected] = useState<string|null>(null),
+    [relation, setRelation] = useState<string|null>(null),
+    [bundle, setBundle] = useState<string[]>([]),
     [bundlePage, setBundlePage] = useState(0);
   const [focus, setFocus] = useState(false);
   const scope = useMemo(
@@ -201,7 +202,7 @@ function Atlas({ current, palette, history }) {
       const groups = model.groups
         .map((group) => ({
           ...group,
-          items: group.items.filter((item) => ids.has(item.id)),
+          items: group.items.filter((item: Fields) => ids.has(item.id)),
         }))
         .filter((group) => group.items.length);
       const tools = model.tools.filter(
@@ -250,7 +251,7 @@ function Atlas({ current, palette, history }) {
   const loaded = useRef(false);
   useEffect(() => {
     loaded.current = false;
-    let prefs;
+    let prefs: Fields|null = null;
     try {
       prefs = JSON.parse(sessionStorage.getItem(storeKey) || "null");
     } catch {}
@@ -259,13 +260,13 @@ function Atlas({ current, palette, history }) {
         prefs?.mode,
       )
     )
-      setMode(prefs.mode);
+      setMode(prefs?.mode);
     setCompat(prefs?.compat === true);
-    setTool(model.tools.some((x) => x.id === prefs?.tool) ? prefs.tool : "all");
-    setKind(Object.hasOwn(RELATION_LABELS, prefs?.kind) ? prefs.kind : "all");
+    setTool(model.tools.some((x) => x.id === prefs?.tool) ? prefs?.tool : "all");
+    setKind(Object.hasOwn(RELATION_LABELS, prefs?.kind) ? prefs?.kind : "all");
     setCategory(
       model.groups.some((x) => x.id === prefs?.category)
-        ? prefs.category
+        ? prefs?.category
         : "all",
     );
     setQuery("");
@@ -302,18 +303,18 @@ function Atlas({ current, palette, history }) {
     setFocus(false);
     clearSelection();
   };
-  const openCategory = (id) => {
+  const openCategory = (id: string) => {
     setCategory(id);
     if (!expanded) setExpanded(true);
     setPage(0);
     clearSelection();
   };
-  const chooseItem = (item) => {
+  const chooseItem = (item: Fields) => {
     setSelected(item.id);
     setRelation(null);
     setBundle([]);
   };
-  const chooseEdge = (edge) => {
+  const chooseEdge = (edge: Fields) => {
     setBundle(edge.members || edge.data?.members || [edge.id]);
     setBundlePage(0);
     setRelation((edge.members || edge.data?.members || [edge.id])[0]);
@@ -329,7 +330,7 @@ function Atlas({ current, palette, history }) {
   };
   const path = useMemo(() => {
     const clients = new Set<string>(model.tools.map((item) => item.id));
-    const edge = relationsById.get(relation);
+    const edge = relation ? relationsById.get(relation) : undefined;
     if (edge) return trace(allRelations, edge, clients);
     if (selected) return upstream(allRelations, selected, clients);
     return [];
@@ -369,7 +370,7 @@ function Atlas({ current, palette, history }) {
       const category = item.category || categoryFor(item);
       const subtitle =
         item.kind === "group"
-          ? t(hints[category] || item.description)
+          ? t(hints[category as keyof typeof hints] || item.description)
           : isTool
             ? t(
                 item.properties?.detection_basis === "workspace_directory"
@@ -391,7 +392,7 @@ function Atlas({ current, palette, history }) {
         data: {
           label:
             item.kind === "group"
-              ? t(shortLabels[category] || item.name)
+              ? t(shortLabels[category as keyof typeof shortLabels] || item.name)
               : item.name,
           count: item.items?.length,
           category,
@@ -399,14 +400,14 @@ function Atlas({ current, palette, history }) {
           isTool,
           status,
           color: isTool
-            ? {
+            ? ({
                 codex: "#40d6bc",
                 claude_code: "#f59c79",
                 github_copilot: "#ae9bfc",
-              }[toolId] || palette.centralTool.background
+               } as Record<string,string>)[toolId] || palette.centralTool.background
             : componentColor(item, palette),
           subtitle: status
-            ? [t(states[status][0]), t(changeLabels[info.change])]
+            ? [t(states[status as keyof typeof states][0]), t(changeLabels[info.change as keyof typeof changeLabels])]
                 .filter(Boolean)
                 .join(" · ")
             : subtitle,
@@ -456,7 +457,7 @@ function Atlas({ current, palette, history }) {
       edge.target_id === highlighted ||
       edge.id === relation ||
       edge.members?.includes(relation);
-    const color = active ? "var(--ui-accent)" : inks[relationKind(edge)];
+    const color = active ? "var(--ui-accent)" : inks[relationKind(edge) as keyof typeof inks];
     const curve = curves.get(edge.id);
     return {
       id: edge.id,
@@ -468,12 +469,12 @@ function Atlas({ current, palette, history }) {
         stroke: color,
         strokeWidth: active ? 3 : 1.9,
         opacity: dim && !active ? 0.1 : 1,
-        strokeDasharray: patterns[relationKind(edge)],
+        strokeDasharray: patterns[relationKind(edge) as keyof typeof patterns],
       },
       markerEnd: { type: MarkerType.ArrowClosed, color, width: 14, height: 14 },
       selected: false,
       ariaLabel:
-        t(RELATION_LABELS[relationKind(edge)]) +
+        t(RELATION_LABELS[relationKind(edge) as keyof typeof RELATION_LABELS]) +
         ": " +
         nodes.find((n) => n.id === edge.source_id)?.name +
         " → " +
@@ -481,9 +482,9 @@ function Atlas({ current, palette, history }) {
     };
   });
   const nodeNames = new Map(
-    nodes.map((item) => [item.id, item.kind==="group"?t(shortLabels[item.category] || item.name):item.name]),
+    nodes.map((item) => [item.id, item.kind==="group"?t(shortLabels[item.category as keyof typeof shortLabels] || item.name):item.name]),
   );
-  const detail = model.byId.get(selected),
+  const detail = selected ? model.byId.get(selected) : undefined,
     group = groups.find((item) => item.id === selected);
   const related = detail
     ? allRelations.filter(
@@ -646,7 +647,7 @@ function Atlas({ current, palette, history }) {
                 aria-pressed={category === group.id}
                 onClick={() => openCategory(group.id)}
               >
-                <span>{t(shortLabels[group.category] || group.name)}</span>
+                <span>{t(shortLabels[group.category as keyof typeof shortLabels] || group.name)}</span>
                 <b>{group.items.length.toLocaleString()}</b>
               </button>
             ))}
@@ -660,7 +661,7 @@ function Atlas({ current, palette, history }) {
             </span>
           </div>
           <div className="atlas-inventory-list">
-            {pageItems.map((item) => (
+            {pageItems.map((item: Fields) => (
               <button
                 key={item.id}
                 aria-pressed={selected === item.id}
@@ -748,7 +749,7 @@ function Atlas({ current, palette, history }) {
             {hot && (
               <span className="map-edge-hint">
                 {nodeNames.get(hot.source_id)} → {nodeNames.get(hot.target_id)}{" "}
-                · {hot.kinds.map((k) => t(RELATION_LABELS[k])).join(" · ")} (
+                · {hot.kinds.map((k: string) => t(RELATION_LABELS[k as keyof typeof RELATION_LABELS])).join(" · ")} (
                 {hot.members.length})
               </span>
             )}
@@ -781,7 +782,7 @@ function Atlas({ current, palette, history }) {
           <footer className="atlas-map-legend">
             {Object.entries(RELATION_LABELS).map(([value, label]) => (
               <span key={value}>
-                <i className={value} style={{ color: inks[value] }} />
+                <i className={value} style={{ color: inks[value as keyof typeof inks] }} />
                 {t(label)}
               </span>
             ))}
@@ -804,7 +805,7 @@ function Atlas({ current, palette, history }) {
                     {nodeNames.get(edge.target_id)}
                   </strong>
                   <span>
-                    {edge.kinds.map((k) => t(RELATION_LABELS[k])).join(" · ")} ·{" "}
+                    {edge.kinds.map((k: string) => t(RELATION_LABELS[k as keyof typeof RELATION_LABELS])).join(" · ")} ·{" "}
                     {edge.members.length} · {t("Mostra origine")}
                   </span>
                 </button>
@@ -845,7 +846,7 @@ function Atlas({ current, palette, history }) {
                           onClick={() => setRelation(id)}
                         >
                           <small>
-                            {t(RELATION_LABELS[relationKind(edge)])}
+                            {t(RELATION_LABELS[relationKind(edge) as keyof typeof RELATION_LABELS])}
                           </small>
                           <strong>
                             {model.byId.get(edge.source_id)?.name} →{" "}
@@ -885,7 +886,7 @@ function Atlas({ current, palette, history }) {
               <h2>{detail.name}</h2>
               {governance && analysis.items.has(detail.id) && (
                 <p>
-                  {t(states[analysis.items.get(detail.id).status][0])} ·{" "}
+                  {t(states[analysis.items.get(detail.id).status as keyof typeof states][0])} ·{" "}
                   {analysis.items.get(detail.id).reason ||
                     t("Nessuna decisione esplicita")}
                 </p>

@@ -14,7 +14,7 @@ import "./styles.css";
 import "./ux.css";
 
 const { report, viewer, history } = JSON.parse(
-  document.getElementById("awdf-data").textContent,
+  document.getElementById("awdf-data")!.textContent!,
 );
 let initial = viewer?.language;
 try {
@@ -91,4 +91,4 @@ function DescriptionViewer() {
   );
 }
 
-createRoot(document.getElementById("root")).render(<DescriptionViewer />);
+createRoot(document.getElementById("root")!).render(<DescriptionViewer />);

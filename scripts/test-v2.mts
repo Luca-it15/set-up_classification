@@ -1,3 +1,4 @@
+import type { Fields, Report } from "../src/domain.ts";
 import { assessmentContext } from './assessment-context.mts';
 import { descriptionSummary } from './lib/describe-workspace.mts';
 import assert from 'node:assert/strict';
@@ -17,11 +18,11 @@ import { prepareRecorder } from './prepare-recorder.mts';
 import { beginRun, recordHook, setRunPhase, finalizeRun } from './lib/recorder.mts';
 import { normalizeNativeEvent } from '../src/runtime/adapters.ts';
 import { createRunReport, validateRunReport } from '../src/runtime/report.ts';
-const contexts=(report,tool='codex')=>({...setupReference(report),tool_id:tool,objective:'Maintain architecture',task:'Read the handbook and verify tests',task_path:'.'});
-const draft=(report,score=75)=>({...contexts(report),outcomes:CATALOG.criteria.map(rule=>({criterion_id:rule.id,status:'evaluated',score,rationale:'Applicable instructions provide concrete task guidance.',evidence:[report.extensions['org.awdf.description'].instruction_sources.find(source=>source.applicable_tool_ids.includes('codex')).blocks[0].evidence],...(score<=50?{improvement:{priority:'medium',action:'Clarify the applicable task conditions',completion_criterion:'Conditions and exceptions are explicit'}}:{})}))});
+const contexts=(report: Report,tool='codex')=>({...setupReference(report),tool_id:tool,objective:'Maintain architecture',task:'Read the handbook and verify tests',task_path:'.'});
+const draft=(report: Report,score: number|null=75)=>({...contexts(report),outcomes:CATALOG.criteria.map(rule=>({criterion_id:rule.id,status:'evaluated',score,rationale:'Applicable instructions provide concrete task guidance.',evidence:[report.extensions['org.awdf.description'].instruction_sources.find(source=>source.applicable_tool_ids.includes('codex'))!.blocks[0].evidence],...(score!=null&&score<=50?{improvement:{priority:'medium',action:'Clarify the applicable task conditions',completion_criterion:'Conditions and exceptions are explicit'}}:{})}))});
 test('AWDF 2.0, integrity, semantic relations and browser/CLI agreement',async()=>{
   const {report}=fixture();assert.deepEqual(validateAwdfDocument(report),[]);await validateAwdfAsync(report);
-  assert.equal(report.assessments,undefined);assert.ok(report.relationships.every(edge=>edge.properties.relation_kind));
+  assert.equal(report.assessments,undefined);assert.ok(report.relationships.every((edge: Fields)=>edge.properties.relation_kind));
   assert.ok(validateAwdfDocument({...report,format_version:'1.1.0'}).length);
   assert.ok(validateAwdfDocument({...report,assessments:[]}).length);
   const broken=structuredClone(report);broken.extensions['org.awdf.description'].snapshot.files[0].content+='tampered';
@@ -67,7 +68,7 @@ test('Recorder preserves hooks, binds concurrent sessions, redacts and finalizes
     assert.match(configuredHooks,/prompt-run\.mjs/);
     prepareRecorder(tool,workspace);
     assert.equal(fs.readFileSync(prepared.file,'utf8'),configuredHooks);
-    if(tool!=='github_copilot')assert.equal(JSON.parse(fs.readFileSync(oldFile, 'utf8')).hooks.Stop.filter(item=>item.hooks.some(handler=>handler.command==='existing-command')).length,1);
+    if(tool!=='github_copilot')assert.equal(JSON.parse(fs.readFileSync(oldFile, 'utf8')).hooks.Stop.filter((item: Fields)=>item.hooks.some((handler: Fields)=>handler.command==='existing-command')).length,1);
     const context={...contexts(report,tool),session_id:'session-one',workspace_root:workspace,client_version:'fixture-only',prompt:'Read the handbook'};
     const manifest=beginRun(prepared.directory,report,context);assert.throws(()=>beginRun(prepared.directory,report,context));
     const second=beginRun(prepared.directory,report,{...context,session_id:'session-two'});
@@ -76,7 +77,7 @@ test('Recorder preserves hooks, binds concurrent sessions, redacts and finalizes
     setRunPhase(prepared.directory,manifest.run_id,'evaluation');
     recordHook(prepared.directory,tool,tool==='github_copilot'?'postToolUse':'PostToolUse',{...native,tool_name:'Write',toolName:'write_file'});
     const completed=recordHook(prepared.directory,tool,tool==='github_copilot'?'agentStop':'Stop',tool==='github_copilot'?{sessionId:context.session_id}:{session_id:context.session_id});
-    assert.equal(completed.events.filter(event=>event.type==='tool_result').length,1);assert.equal(completed.coverage.status,'partial');
+    assert.equal(completed.events.filter((event: Fields)=>event.type==='tool_result').length,1);assert.equal(completed.coverage.status,'partial');
     assert.equal(completed.status,'completed');
     assert.equal(finalizeRun(prepared.directory,second.run_id).events.length,0);
     assert.equal(validateRunReport(completed,report).run_id,manifest.run_id);
@@ -103,7 +104,7 @@ test('Concurrent hook processes preserve every event and instrumentation errors 
   const {report,workspace}=fixture();
   const prepared=prepareRecorder('codex',workspace);
   const manifest=beginRun(prepared.directory,report,{...contexts(report),session_id:'parallel-fixture',workspace_root:workspace,client_version:'fixture-only',prompt:'Fixture test'});
-  const launch=payload=>new Promise((resolve,reject)=>{
+  const launch=(payload: Fields)=>new Promise((resolve,reject)=>{
     const child=spawn(process.execPath,['scripts/prompt-run.mts','hook',prepared.directory,'codex','PreToolUse'],{stdio:['pipe','pipe','pipe']});
     let error='';child.stderr.on('data',chunk=>error+=chunk);child.on('error',reject);child.on('close',code=>code===0?resolve(error):reject(Error(error)));child.stdin.end(JSON.stringify(payload));
   });
@@ -156,8 +157,8 @@ test('Compact summary and assessment context preserve scope, exact sources and i
   assert.ok(!Object.hasOwn(compact, 'components'));
   assert.equal(compact.snapshot_id,snapshot.id);
   for(const source of compact.instruction_sources) {
-    const original=report.extensions['org.awdf.description'].instruction_sources.find(item=>item.path===source.path);
-    assert.deepEqual(source.blocks,original.blocks.map(block=>block.evidence));
+    const original=report.extensions['org.awdf.description'].instruction_sources.find((item: Fields)=>item.path===(source as Fields).path);
+    assert.deepEqual(source.blocks,original.blocks.map((block: Fields)=>block.evidence));
   }
   assert.throws(()=>assessmentContext(report,'not-a-tool'));
   const tampered=structuredClone(report);

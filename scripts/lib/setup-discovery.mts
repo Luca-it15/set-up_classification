@@ -1,3 +1,4 @@
+import type { Fields, ScanFile, ReadSource } from "../../src/domain.ts";
 import path from 'node:path';
 import { isSetupDescriptionSeed } from './ai-tool-rules.mts';
 import { setupResourceReferences, filesystemPath } from './instruction-links.mts';
@@ -7,8 +8,8 @@ import { configurationEntries } from './configuration-links.mts';
 // or an operational reference has admitted the file to the reachable closure.
 type InventoryEntry = { relative: string; localRelative: string; absolute: string; workspaceRoot: string };
 
-export function discoverSetup({ files, directories, readText, roots, isWithin }) {
-  const selected = new Map(), resources = new Map(), references = [], issues = [];
+export function discoverSetup({ files, directories, readText, roots, isWithin }: { files: ScanFile[]; directories: ScanFile[]; readText: ReadSource; roots: string[]; isWithin: (root:string,absolute:string)=>boolean }) {
+  const selected = new Map(), resources = new Map(), references: Fields[] = [], issues: Fields[] = [];
   const byAbsolute = new Map<string, InventoryEntry>(files.map(file => [path.resolve(file.absolute), file]));
   const directoriesByAbsolute = new Map<string, InventoryEntry>(directories.map(dir => [path.resolve(dir.absolute), dir]));
   const seeds = files.filter(isSetupDescriptionSeed);
@@ -16,7 +17,7 @@ export function discoverSetup({ files, directories, readText, roots, isWithin })
   const completed = new Set();
   const candidates = new Set([...files, ...directories].map(item => item.relative));
 
-  function visit(file, chain = [], configuration = false) {
+  function visit(file: ScanFile, chain: string[] = [], configuration = false) {
     if (chain.includes(file.relative)) {
       issues.push({ code: 'instruction_reference_cycle', path: file.relative, chain: [...chain, file.relative] }); return;
     }
@@ -24,7 +25,7 @@ export function discoverSetup({ files, directories, readText, roots, isWithin })
     selected.set(file.relative, file);
     if (completed.has(file.relative)) return;
     const content = readText(file);
-    const refs = /\.(md|mdx|txt|rst|adoc)$/i.test(file.relative)
+    const refs: Fields[] = /\.(md|mdx|txt|rst|adoc)$/i.test(file.relative)
       ? setupResourceReferences(content, candidates, { sourceDirectory: path.posix.dirname(file.relative), claudeImports: /CLAUDE\.md$/i.test(file.relative) || chain.some(value => /CLAUDE\.md$/i.test(value)) })
       : [];
     if (configuration) {
@@ -60,7 +61,7 @@ export function discoverSetup({ files, directories, readText, roots, isWithin })
         visit(targetFile, [...chain, file.relative], /\.(json|jsonc|toml|ya?ml|ini|cfg)$/i.test(targetFile.relative));
       } else {
         const members = files.filter(item => isWithin(absolute, item.absolute));
-        resources.set(directory.relative, { ...directory, members, optional: ref.optional, configured: !!ref.configured });
+        if(directory)resources.set(directory.relative, { ...directory, members, optional: ref.optional, configured: !!ref.configured });
         // Catalog definitions and navigation indexes describe the resource;
         // ordinary corpus members are never opened merely for being in it.
         for (const member of members.filter(item => /(?:^|\/)(?:SKILL|index|README|AGENTS_WIKI)\.md$/i.test(item.relative) && (path.dirname(item.absolute) === absolute || /(?:^|\/)SKILL\.md$/i.test(item.relative)))) {
@@ -97,7 +98,7 @@ export function discoverSetup({ files, directories, readText, roots, isWithin })
     for (const resource of resources.values()) {
       if (isWithin(absolute, resource.absolute) && isWithin(resource.absolute, index.absolute)) resources.delete(resource.relative);
     }
-    resources.set(directory.relative, { ...directory, members, optional: ref.optional, configured: false,
+    if(directory)resources.set(directory.relative, { ...directory, members, optional: ref.optional, configured: false,
       consultation_index: index.relative });
   }
   return { files: [...selected.values()], resources: [...resources.values()], references, issues, seedPaths };

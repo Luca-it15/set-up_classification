@@ -1,3 +1,4 @@
+import type { Fields } from "../src/domain.ts";
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -16,23 +17,23 @@ const base=path.resolve('.tmp-evidence-checks/ui');fs.mkdirSync(base,{recursive:
 const report=JSON.parse(fs.readFileSync('examples/codex-workspace.ai-setup.json', 'utf8'));
 const settings=structuredClone(DEFAULT_SETTINGS);settings.initialized=true;settings.workspace.folders=[process.cwd()];
 const context={...setupReference(report),tool_id:'codex',objective:'Document architecture',task:'Read the handbook',task_path:'.'};
-const source=report.extensions['org.awdf.description'].instruction_sources.find(source=>source.applicable_tool_ids.includes('codex'));
+const source=report.extensions['org.awdf.description'].instruction_sources.find((source: Fields)=>source.applicable_tool_ids.includes('codex'));
 const assessment=createAssessment(report,{...context,outcomes:CATALOG.criteria.map(rule=>({criterion_id:rule.id,status:'evaluated',score:75,rationale:'Fixture judgment',evidence:[source.blocks[0].evidence]}))});
 const run=createRunReport(report,{...context,run_id:'ui-fixture',session_id:'ui',client_version:'fixture-only',prompt:'Read handbook',started_at:new Date().toISOString()},[]);
 // Generated HTML reports are test artifacts. Do not scan them or reload the app when they change.
 const server=await createServer({
-  optimizeDeps:{entries:['index.html'],include:['elkjs/lib/elk.bundled.js']},
+  optimizeDeps:{entries:['index.html'],include:['elkjs/lib/elk-api.js']},
   server:{host:'127.0.0.1',port:4317,strictPort:true,watch:{ignored:['**/.tmp-evidence-checks/**']}}
 });
 await server.listen();
 let browser;
 try{
   try{browser=await chromium.launch({headless:true});}catch{browser=await chromium.launch({headless:true,channel:'msedge'});}
-  const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];
+  const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors: string[]=[];
   await watchBrowserErrors(page,errors);
-  await page.route('**/api/describe',route=>route.fulfill({json:{status:'idle'}}));
-  await page.route('**/api/report',route=>route.fulfill({json:null}));
-  await page.route('**/api/settings',route=>route.fulfill({json:settings}));
+  await page.route('**/api/describe',(route: {fulfill:(options:Fields)=>Promise<void>;request:()=>{method:()=>string;postDataJSON:()=>Fields}})=>route.fulfill({json:{status:'idle'}}));
+  await page.route('**/api/report',(route: {fulfill:(options:Fields)=>Promise<void>;request:()=>{method:()=>string;postDataJSON:()=>Fields}})=>route.fulfill({json:null}));
+  await page.route('**/api/settings',(route: {fulfill:(options:Fields)=>Promise<void>;request:()=>{method:()=>string;postDataJSON:()=>Fields}})=>route.fulfill({json:settings}));
   await page.goto('http://127.0.0.1:4317',{timeout:90000});
   await page.getByRole('heading',{name:'Descrivi il tuo setup AI'}).waitFor();
   assert.equal(await page.locator('.react-flow').count(),0);
@@ -56,14 +57,18 @@ try{
   await page.getByRole('button',{name:'Schermo intero',exact:true}).waitFor();
   for(const name of ['Architettura','Dipendenze','Governance','Ecosistema']) {
     await page.getByRole('button',{name,exact:true}).click();
-    await page.waitForFunction(()=>document.querySelector<SVGPathElement>('.awdf-flow-panel[aria-busy=false] .react-flow__edge-path')?.getTotalLength()>0);
-    assert.ok(await canvas.evaluate(el=>el.isConnected),'Keep the canvas mounted across resize and view changes');
+    await page.waitForFunction(()=>document.querySelector<SVGPathElement>('.awdf-flow-panel[aria-busy=false] .react-flow__edge-path')?.getTotalLength()!>0);
+    assert.ok(await canvas.evaluate((el: HTMLElement)=>el.isConnected),'Keep the canvas mounted across resize and view changes');
   }
   const awdf={name:'setup.awdf',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(report))};
   await page.locator('input[type=file]').first().setInputFiles(awdf);
   await page.getByRole('tab',{name:'AI-SEF'}).click();
   await page.getByLabel('Report precedente').setInputFiles(awdf);
   await page.getByText(/0 differenze/).waitFor();
+  await page.locator('.atlas-language').selectOption('en');
+  await page.getByRole('heading',{name:'Technical evidence',exact:true}).waitFor();
+  await page.getByText('0 differences',{exact:false}).waitFor();
+  await page.locator('.atlas-language').selectOption('it');
   await page.getByPlaceholder('TEAM-BUGFIX').fill('TEST');
   const [note]=await Promise.all([page.waitForEvent('download'),page.getByText('Scarica nota Markdown').click()]);
   assert.equal(note.suggestedFilename(),'awdf-TEST.md');
@@ -74,6 +79,10 @@ try{
   await page.locator('#tab-org').click();
   await page.getByLabel('Aggiungi dati').setInputFiles({name:'inspection.json',mimeType:'application/json',buffer:fs.readFileSync(await inspection.path())});
   await page.getByText('QA Team · DEMO',{exact:true}).waitFor();
+  await page.locator('.atlas-language').selectOption('en');
+  await page.getByRole('heading',{name:'Setups and results by team',exact:true}).waitFor();
+  await page.getByText('QA Team · DEMO',{exact:true}).waitFor();
+  await page.locator('.atlas-language').selectOption('it');
   const sample={format:'ai-sef-benchmark',version:1,organization:current,mode:'acceptance',tool:'local',
     report_id:report.metadata.report_id,snapshot_id:report.extensions['org.awdf.description'].snapshot.id,
     command_hash:'a'.repeat(64),task:'UI check',protocol:'ui-v1',test_ms:200,at:new Date().toISOString()};
@@ -110,7 +119,7 @@ try{
   assert.equal(await page.locator('#map-search').inputValue(),'documentation');
   await page.getByRole('button',{name:'Cancella ricerca',exact:true}).click();
   assert.equal(await page.locator('#map-search').inputValue(),'');
-  assert.equal(await page.locator('#map-search').evaluate(node=>node===document.activeElement),true);
+  assert.equal(await page.locator('#map-search').evaluate((node: HTMLElement)=>node===document.activeElement),true);
   await page.getByRole('tab',{name:'Mappa setup',exact:true}).focus();
   await page.keyboard.press('ArrowRight');
   assert.equal(await page.getByRole('tab',{name:'Descrizione',exact:true}).getAttribute('aria-selected'),'true');
@@ -127,7 +136,7 @@ try{
   await page.getByRole('button',{name:'⚙ Impostazioni',exact:true}).click();
   assert.equal(await folder.inputValue(),'relative-path');
   await folder.fill(settings.workspace.folders[0]);
-  await page.route('**/api/settings',route=>route.request().method()==='PUT'?route.fulfill({status:500,json:{error:'Fixture save failure'}}):route.fulfill({json:settings}));
+  await page.route('**/api/settings',(route: {fulfill:(options:Fields)=>Promise<void>;request:()=>{method:()=>string;postDataJSON:()=>Fields}})=>route.request().method()==='PUT'?route.fulfill({status:500,json:{error:'Fixture save failure'}}):route.fulfill({json:settings}));
   await dialog.getByLabel('Nome workspace',{exact:true}).fill('Retained draft');
   await dialog.getByRole('button',{name:'Salva',exact:true}).click();
   await dialog.getByText('Fixture save failure',{exact:false}).waitFor();
@@ -143,9 +152,9 @@ try{
   await page.locator('.react-flow__node').first().waitFor();
   assert.ok(await page.locator('.react-flow__node').count()<=13,'Detail canvas must stay bounded to 12 components and one tool');
   assert.equal(await page.locator('.atlas-inventory-list > button').count(),12);
-  const firstPage=await page.locator('.atlas-inventory-list').innerText();
+  const firstPage=await page.locator('.atlas-inventory-list')?.innerText();
   await page.getByRole('button',{name:'Pagina successiva',exact:true}).click();
-  await page.waitForFunction(first=>document.querySelector<HTMLElement>('.atlas-inventory-list').innerText!==first,firstPage);
+  await page.waitForFunction((first: string)=>document.querySelector<HTMLElement>('.atlas-inventory-list')?.innerText!==first,firstPage);
   await page.locator('.react-flow__node').first().waitFor();
   assert.ok(await page.locator('.react-flow__node').count()<=13);
   await page.locator('#map-search').fill('skill-064');
@@ -178,7 +187,7 @@ try{
   assert.notEqual(await page.locator('.atlas-relation-list').innerText(),relationPage);
   assert.ok(skillGroup.items.length>=65);
   await page.getByRole('button',{name:'Reset',exact:true}).click();
-  const nodeColor=await page.locator('.react-flow__node').first().locator('.awdf-flow-node').evaluate(node=>({fill:getComputedStyle(node).backgroundColor,ink:getComputedStyle(node).color}));
+  const nodeColor=await page.locator('.react-flow__node').first().locator('.awdf-flow-node').evaluate((node: HTMLElement)=>({fill:getComputedStyle(node).backgroundColor,ink:getComputedStyle(node).color}));
   assert.notEqual(nodeColor.fill,nodeColor.ink);
   await page.screenshot({path:path.join(base,'map-dense-overview.png'),fullPage:true,animations:'disabled'});
   if(process.env.AWDF_UI_REPORT){
@@ -188,14 +197,14 @@ try{
     await page.locator(`.atlas[data-report-id=${JSON.stringify(current.metadata.report_id)}]`).waitFor({timeout:120000});
     assert.equal(Number((await page.locator('.atlas-summary b').nth(1).innerText()).replace(/\D/g,'')),buildGraphModel(current).elements.length);
     assert.equal(await page.locator('.atlas-category-list button').filter({hasText:'Documentazione'}).count(),0);
-    if(current.components.some(item=>item.kind==='knowledge_base'&&item.name==='llm-wiki')){
+    if(current.components.some((item: Fields)=>item.kind==='knowledge_base'&&item.name==='llm-wiki')){
       await page.locator('.atlas-category-list button').filter({hasText:'Knowledge base'}).click();
       await page.locator('.react-flow__node').filter({hasText:'llm-wiki'}).waitFor();
       assert.equal(await page.locator('.react-flow__node').filter({hasText:'index.md'}).count(),0);
       await page.screenshot({path:path.join(base,'map-knowledge-base.png'),fullPage:true,animations:'disabled'});
       await page.getByRole('button',{name:'Panoramica',exact:true}).click();
     }
-    const boxes=await page.locator('.react-flow__node').evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom};}));
+    const boxes=await page.locator('.react-flow__node').evaluateAll((nodes: Element[])=>nodes.map((node: Element)=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom};}));
     for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++)assert.ok(!(boxes[i].left<boxes[j].right-1&&boxes[j].left<boxes[i].right-1&&boxes[i].top<boxes[j].bottom-1&&boxes[j].top<boxes[i].bottom-1),'Overview nodes must not overlap');
     await page.screenshot({path:path.join(base,'map-current-workspace.png'),fullPage:true,animations:'disabled'});
     await page.locator('.atlas-category-list button').filter({hasText:'Skills'}).click();
@@ -205,9 +214,9 @@ try{
   const recovery=await browser.newPage();
   await watchBrowserErrors(recovery,errors);
   let unavailable=true;
-  await recovery.route('**/api/describe',route=>route.fulfill({json:{status:'idle'}}));
-  await recovery.route('**/api/report',route=>unavailable?route.fulfill({status:503,json:{error:'Fixture startup failure'}}):route.fulfill({json:null}));
-  await recovery.route('**/api/settings',route=>route.fulfill({json:{...settings,initialized:false,workspace:{...settings.workspace,folders:[]}}}));
+  await recovery.route('**/api/describe',(route: {fulfill:(options:Fields)=>Promise<void>;request:()=>{method:()=>string;postDataJSON:()=>Fields}})=>route.fulfill({json:{status:'idle'}}));
+  await recovery.route('**/api/report',(route: {fulfill:(options:Fields)=>Promise<void>;request:()=>{method:()=>string;postDataJSON:()=>Fields}})=>unavailable?route.fulfill({status:503,json:{error:'Fixture startup failure'}}):route.fulfill({json:null}));
+  await recovery.route('**/api/settings',(route: {fulfill:(options:Fields)=>Promise<void>;request:()=>{method:()=>string;postDataJSON:()=>Fields}})=>route.fulfill({json:{...settings,initialized:false,workspace:{...settings.workspace,folders:[]}}}));
   await recovery.goto('http://127.0.0.1:4317');
   await recovery.getByText('Fixture startup failure',{exact:false}).waitFor();
   assert.equal(await recovery.getByRole('dialog').count(),0);

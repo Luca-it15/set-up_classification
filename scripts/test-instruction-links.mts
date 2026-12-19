@@ -1,8 +1,9 @@
+import type { Fields } from "../src/domain.ts";
 import assert from 'node:assert/strict';
 import { analyzeInstructionLinks, inspectInstructionReferences, setupResourceReferences, filesystemPath } from './lib/instruction-links.mts';
-const file = relative => ({ relative });
-const artifact = (path, text, tools = ['codex']) => ({ path, file: { relative:path, text }, category:'behavior_contract', readable:true, syntaxStatus:'valid', recognizedToolIds:tools, recognizedBy:[] });
-const scan = (text, extra = {}) => analyzeInstructionLinks({ artifacts:[artifact('AGENTS.md',text)], targets:[{id:'kb',path:'llm-wiki'}], toolIds:['codex'], readText:f=>f.text, ...extra });
+const file = (relative: string) => ({ relative });
+const artifact = (path: string, text: string, tools = ['codex']) => ({ path, file: { relative:path, text }, category:'behavior_contract', readable:true, syntaxStatus:'valid', recognizedToolIds:tools, recognizedBy:[] });
+const scan = (text: string, extra = {}) => analyzeInstructionLinks({ artifacts:[artifact('AGENTS.md',text)], targets:[{id:'kb',path:'llm-wiki'}], toolIds:['codex'], readText:(f: Fields)=>f.text, ...extra });
 assert.deepEqual(scan('Use `llm-wiki/` before answering.').records[0].conditions, [{ type: 'task_kind', value: 'answer' }]);
 assert.deepEqual(scan('Documentation questions must use `llm-wiki/`.').records[0].conditions, [{ type: 'task_kind', value: 'documentation_query' }]);
 assert.deepEqual(scan('Search `llm-wiki/` when you need domain information.').records[0].conditions, [{ type: 'task_kind', value: 'domain_information' }]);
@@ -23,7 +24,7 @@ assert.equal(scan('',{artifacts:[artifact('frontend/AGENTS.md','Use `../llm-wiki
 assert.equal(scan('',{artifacts:[artifact('frontend/AGENTS.md','Use `../llm-wiki/`.')], taskPath:'frontend/a.js'}).bindings.length,1);
 assert.equal(scan('',{incomplete:true}).gaps[0].status,'insufficient_evidence');
 const files = [{relative:'AGENTS.md',text:'Follow [Policy](policy.md)\n[Missing](missing.md)\n@../outside.md'}, {relative:'policy.md',text:'Follow [Cycle](AGENTS.md)'}];
-const refs = inspectInstructionReferences({artifacts:[artifact('AGENTS.md','')].map(a=>({...a,file:files[0]})),files,readText:f=>f.text});
+const refs = inspectInstructionReferences({artifacts:[artifact('AGENTS.md','')].map(a=>({...a,file:files[0]})),files,readText:(f: Fields)=>f.text});
 assert.ok(refs.issues.some(issue=>issue.code==='instruction_reference_cycle'));
 assert.ok(refs.issues.some(issue=>issue.code==='instruction_reference_missing'));
 assert.ok(refs.issues.some(issue=>issue.code==='instruction_reference_outside_scope'));
@@ -41,7 +42,7 @@ for (const prefix of ['./', '../', '../../']) {
 }
 assert.equal(scan('Consult ../llm-wiki/wiki/index.md.', {artifacts:[artifact('nested/AGENTS.md','Consult ../llm-wiki/wiki/index.md.')],taskPath:'nested/x'}).bindings.length, 1);
 let reads=0;
-assert.deepEqual(analyzeInstructionLinks({artifacts:[], targets:[], toolIds:['codex'], readText:()=>reads++}).records, []);
+assert.deepEqual(analyzeInstructionLinks({artifacts:[], targets:[], toolIds:['codex'], readText:()=>{reads++;return ''}}).records, []);
 assert.equal(reads,0);
 for (const command of ['rtk git add . && rtk git commit -m "msg"','git add .','uv run scripts/test.py','custom-cli ./path','cmd --foo ./file','x=./file','foo.bar()','echo ./path | cat','a / b','https://example.com/x']) assert.equal(filesystemPath(command), false, command);
 for (const filename of ['Wiki Topic Routing.md','./My Folder/topic.md','../../guide.md','references/topic.md']) assert.equal(filesystemPath(filename),true,filename);

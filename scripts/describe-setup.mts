@@ -1,2 +1,2 @@
 import { describeWorkspace } from './lib/describe-workspace.mts';
-try { describeWorkspace(); } catch(error) { console.error(error.message); process.exitCode=1; }
+try { describeWorkspace(); } catch(cause) { const error = cause instanceof Error ? cause : new Error(String(cause));  console.error(error.message); process.exitCode=1; }

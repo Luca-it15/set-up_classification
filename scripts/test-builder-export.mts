@@ -1,3 +1,4 @@
+import type { Fields, Report } from "../src/domain.ts";
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -55,7 +56,10 @@ const twoToolReport = { extensions: { 'org.awdf.description': { snapshot: { stat
   { id: 'a', source_id: 'tool-a', target_id: 'skill-a', type: 'uses', properties: { relation_kind: 'configured' } },
   { id: 'b', source_id: 'tool-b', target_id: 'skill-b', type: 'uses', properties: { relation_kind: 'configured' } }
 ] };
-const twoToolHtml = createSetupExport(twoToolReport, PALETTES.dark).html;
+function exportFixture(data:Fields): Report {
+  return {...data,format_version:'2.0.0',metadata:{report_id:'demo',created_at:'2026-01-01'},evidence:[],workspace:data.workspace,components:data.components.map((c:Fields)=>({properties:{},...c})),relationships:data.relationships,extensions:data.extensions}
+}
+const twoToolHtml = createSetupExport(exportFixture(twoToolReport), PALETTES.dark).html;
 const codexSection = twoToolHtml.split('id="tool-0"')[1].split('id="tool-1"')[0];
 const copilotSection = twoToolHtml.split('id="tool-1"')[1].split('class="wiki-discovery"')[0];
 assert.match(codexSection, /Only Codex/);
@@ -68,11 +72,11 @@ const citedWikiReport: typeof twoToolReport & { extensions: Record<string, unkno
 citedWikiReport.extensions = { ...citedWikiReport.extensions, 'ai-setup-classifier.instruction-links': { data: { references: [
   { tool_id: 'codex', target_id: 'wiki', source_path: 'AGENTS.md', binding: true }
 ] } } };
-const citedWikiHtml = createSetupExport(citedWikiReport, PALETTES.dark).html;
+const citedWikiHtml = createSetupExport(exportFixture(citedWikiReport), PALETTES.dark).html;
 assert.match(citedWikiHtml.split('id="tool-0"')[1].split('id="tool-1"')[0], /gea-wiki/);
 assert.doesNotMatch(citedWikiHtml.split('id="tool-1"')[1].split('class="wiki-discovery"')[0], /gea-wiki/);
 assert.match(citedWikiHtml, /Citata nelle istruzioni del tool/);
-const empty = createSetupExport({ extensions: { 'org.awdf.description': { snapshot: { static_contracts: { records: [] } } } }, workspace: { name: 'Empty' }, components: [], relationships: [] }, PALETTES.light);
+const empty = createSetupExport(exportFixture({ extensions: { 'org.awdf.description': { snapshot: { static_contracts: { records: [] } } } }, workspace: { name: 'Empty' }, components: [], relationships: [] }), PALETTES.light);
 assert.match(empty.svg, /Nessuna componente/);
 await assert.rejects(() => exportSetupPng({ width: 1400, height: 50000 }), /troppo grande/);
 // Round trip generated instructions through the actual scanner for both hosts.
@@ -88,6 +92,6 @@ for (const tool of ['codex', 'claude_code']) {
   const result = spawnSync(process.execPath, ['scripts/describe-setup.mts', root, outputFile, settingsFile], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   const snapshot = JSON.parse(fs.readFileSync(outputFile, 'utf8')).extensions['org.awdf.description'];
-  assert.ok(snapshot.snapshot.static_contracts.records.some(item => item.tool_id === tool && item.status === 'contract_present'));
+  assert.ok(snapshot.snapshot.static_contracts.records.some((item: Fields) => item.tool_id === tool && item.status === 'contract_present'));
 }
 console.log('Builder/export tests PASS: validation, conditional instructions, both host scanner round trips, locale coverage, HTML injection, path opt-in, empty and oversized export.');

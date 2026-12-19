@@ -1,3 +1,4 @@
+import type { Report } from "../domain.ts";
 export const v2Messages = Object.fromEntries(`
 Compatibilità condizionali|Conditional compatibility|Compatibilidad condicional|Compatibilité conditionnelle|Bedingte Kompatibilität|Compatibilidade condicional
 Client interessato|Affected client|Cliente afectado|Client concerné|Betroffener Client|Cliente afetado

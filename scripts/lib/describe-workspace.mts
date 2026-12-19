@@ -1,3 +1,4 @@
+import type { Fields, ScanFile, ComponentRow, Report } from "../../src/domain.ts";
 import { assembleDescription } from './assemble-description.mts';
 import { configurationEntries, configuredSkills, declaredSettings } from './configuration-links.mts';
 import { providerEntries } from './provider-links.mts';
@@ -18,8 +19,8 @@ const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 
 export function describeWorkspace(args = process.argv.slice(2), {
   settingsOverride = null, companionOutput = null, extraFolders = [], defaultToolModes = {},
-  publish = (document, filename: string, _settings?) => writeDescription(document, filename)
-} = {}) {
+  publish = (document: Report, filename: string, _settings?: Fields) => writeDescription(document, filename)
+} : {settingsOverride?:Fields|null;companionOutput?:string|null;extraFolders?:string[];defaultToolModes?:Record<string,string>;publish?:(document:Report,filename:string,settings:Fields)=>void} = {}) {
 const summary = args.includes('--summary');
 args = args.filter(arg => arg !== '--summary');
 const output = path.resolve(args[1] || 'ai-setup.json');
@@ -33,7 +34,7 @@ if (settings) {
   const settingsSchema = JSON.parse(fs.readFileSync(path.join(projectRoot, 'schemas', 'setup-settings.schema.json'), 'utf8'));
   const validateSettings = new Ajv2020({ allErrors: true, strict: false }).compile(settingsSchema);
   if (!validateSettings(settings)) {
-    const details = validateSettings.errors.map(error => `${error.instancePath || '/'} ${error.message}`).join('; ');
+    const details = (validateSettings.errors??[]).map(error => `${error.instancePath || '/'} ${error.message}`).join('; ');
     throw new Error(`Settings non conformi allo schema: ${details}`);
   }
 }
@@ -41,7 +42,7 @@ if (!settings || !settings.initialized || !settings.workspace?.folders?.length) 
   throw new Error(`Workspace non configurato. Inizializza ${settingsPath} prima della scansione.`);
 }
 const settingsBase = path.dirname(settingsPath);
-const relativeFolders = settings?.workspace?.folders?.filter(folder => !path.isAbsolute(folder)) || [];
+const relativeFolders = settings?.workspace?.folders?.filter((folder: string) => !path.isAbsolute(folder)) || [];
 if (relativeFolders.length) throw new Error(`Il workspace deve usare path assoluti. Correggi: ${relativeFolders.join(', ')}`);
 const roots = [...settings.workspace.folders, ...extraFolders]
   .map(folder => path.resolve(settingsBase, folder))
@@ -56,14 +57,16 @@ const rootLabels = new Map(roots.map((folder, index) => {
 const configuredWorkspace = settings.workspace;
 const pathPolicy = configuredWorkspace.path_policy || 'relative';
 const analysisLevel = configuredWorkspace.analysis_level || 'deep';
-const workspaceDisplayName = folder => pathPolicy === 'anonymized' ? `Workspace ${roots.indexOf(folder) + 1}` : path.basename(folder);
+const workspaceDisplayName = (folder: string) => pathPolicy === 'anonymized' ? `Workspace ${roots.indexOf(folder) + 1}` : path.basename(folder);
 let reportPathIndex = new Map();
 let fileRecordIndex = new Map();
-const isWithin = (parent, candidate) => {
+const isWithin = (parent: string, candidate: string) => {
   const relative = path.relative(parent, candidate);
   return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
 };
-function reportPath(value) {
+function reportPath(value:string):string
+function reportPath(value:string|null|undefined):string|null|undefined
+function reportPath(value:string|null|undefined) {
   if (!value) return value;
   const stringValue = String(value);
   const hashIndex = stringValue.indexOf('#');
@@ -74,7 +77,7 @@ function reportPath(value) {
   if (!absolute && roots.length > 1) {
     const normalized = sourcePath.replaceAll('\\', '/');
     const owner = roots.find(folder => normalized === rootLabels.get(folder) || normalized.startsWith(`${rootLabels.get(folder)}/`));
-    if (owner) absolute = path.resolve(owner, normalized.slice(rootLabels.get(owner).length).replace(/^\//, ''));
+    if (owner) absolute = path.resolve(owner, normalized.slice(rootLabels.get(owner)!.length).replace(/^\//, ''));
   }
   if (!absolute) return pathPolicy === 'anonymized' ? `[AUTHORIZED_PATH]${fragment}` : stringValue;
   const owner = roots.find(folder => isWithin(folder, absolute));
@@ -85,10 +88,10 @@ function reportPath(value) {
   return `${roots.length > 1 ? `${rootLabels.get(owner)}${relative ? `/${relative}` : ''}` : (relative || '.')}${fragment}`;
 }
 const skip = new Set(['node_modules', '.repos', '.chatgpt-projects', 'dist', '.tmp-evidence-checks', '.git', '.vite', 'coverage', '.cache', '.pytest_cache', '__pycache__', 'venv', '.venv', 'site-packages', '.tools', 'target', 'vendor', '.sandbox', '.sandbox-bin', '.sandbox-secrets', '.tmp', 'tmp', 'cache', 'sessions', 'archived_sessions', 'sqlite', 'logs', 'memories', 'attachments', 'browser', 'computer-use', 'mcp-oauth-locks', 'process_manager', 'thread-writer-locks', 'visualizations', 'vendor_imports', ...(settings?.workspace?.excluded || [])]);
-const escapedGlob = value => value.replace(/[.+^${}()|[\]\\]/g, '\\$&').replaceAll('**', '::DOUBLE_STAR::').replaceAll('*', '[^/]*').replaceAll('::DOUBLE_STAR::', '.*').replaceAll('?', '[^/]');
+const escapedGlob = (value: string) => value.replace(/[.+^${}()|[\]\\]/g, '\\$&').replaceAll('**', '::DOUBLE_STAR::').replaceAll('*', '[^/]*').replaceAll('::DOUBLE_STAR::', '.*').replaceAll('?', '[^/]');
 const exclusionRules = [...skip].map(value => String(value).replaceAll('\\', '/').replace(/^\.\//, '')).filter(Boolean);
-const userExclusionRules = (settings?.workspace?.excluded || []).map(value => String(value).replaceAll('\\', '/').replace(/^\.\//, '')).filter(Boolean);
-function matchesExclusionRules(name, localRelative, rules) {
+const userExclusionRules = (settings?.workspace?.excluded || []).map((value: string) => String(value).replaceAll('\\', '/').replace(/^\.\//, '')).filter(Boolean);
+function matchesExclusionRules(name: string, localRelative: string, rules: string[]) {
   const normalizedName = name.toLowerCase();
   const normalizedPath = localRelative.toLowerCase();
   return rules.some(rule => {
@@ -98,8 +101,8 @@ function matchesExclusionRules(name, localRelative, rules) {
     return new RegExp(`^${escapedGlob(normalizedRule)}(?:/.*)?$`, 'i').test(normalizedPath);
   });
 }
-const isExcluded = (name, localRelative) => matchesExclusionRules(name, localRelative, exclusionRules);
-const isSensitiveFile = file => isSensitiveSource(file, roots);
+const isExcluded = (name: string, localRelative: string) => matchesExclusionRules(name, localRelative, exclusionRules);
+const isSensitiveFile = (file: ScanFile) => isSensitiveSource(file, roots);
 const { files: inventoryFiles, directories, inaccessiblePaths, excludedPaths, excludedPathDetails, repositoryRoots, excludeSensitive } = collectWorkspace({roots, rootLabels, output, settingsPath, companionOutput, isExcluded, isWithin});
 const orderedRepositoryRoots: string[] = [...repositoryRoots].sort((left, right) => right.length - left.length);
 for (const file of inventoryFiles) {
@@ -108,7 +111,7 @@ for (const file of inventoryFiles) {
 }
 reportPathIndex = new Map(inventoryFiles.flatMap(file => [[file.relative, file.absolute] as const, ...(roots.length === 1 ? [[file.localRelative, file.absolute] as const] : [])]));
 fileRecordIndex = new Map(inventoryFiles.flatMap(file => [[file.relative, file] as const, ...(roots.length === 1 ? [[file.localRelative, file] as const] : [])]));
-function redactPrompt(value) {
+function redactPrompt(value: string) {
   return String(value || '')
     .replace(/<(environment_context|recommended_plugins|permissions instructions|apps_instructions|plugins_instructions|skills_instructions)>[\s\S]*?<\/\1>/gi, ' ')
     .replace(/# Files mentioned by the user:[\s\S]*?(?=\n\s*##? |\n\s*My request|$)/gi, ' ')
@@ -118,7 +121,7 @@ function redactPrompt(value) {
     .replace(/https?:\/\/\S+[?&](?:token|key|auth)=\S+/gi, '[REDACTED_URL]')
     .replace(/\s+/g, ' ').trim().slice(0, 1200);
 }
-function readUtf8Window(absolute, maxBytes, fromEnd = false) {
+function readUtf8Window(absolute: string, maxBytes: number, fromEnd = false) {
   const stats = fs.statSync(absolute);
   const length = Math.min(stats.size, maxBytes);
   const position = fromEnd ? Math.max(0, stats.size - length) : 0;
@@ -134,7 +137,7 @@ function readUtf8Window(absolute, maxBytes, fromEnd = false) {
   }
 }
 
-function hashFile(absolute) {
+function hashFile(absolute: string) {
   const hash = crypto.createHash('sha256');
   const descriptor = fs.openSync(absolute, 'r');
   const buffer = Buffer.alloc(64 * 1024);
@@ -149,12 +152,12 @@ function hashFile(absolute) {
   }
   return `sha256:${hash.digest('hex')}`;
 }
-const chatSamples = []; // Setup descriptions never read conversation history.
+const chatSamples: Fields[] = []; // Setup descriptions never read conversation history.
 const now = new Date().toISOString();
 const rawComponentPaths = new Map();
-const components = [], relationships = [], workflows = [], evidence = [];
-const eid = value => `ev_${crypto.createHash('sha1').update(value).digest('hex').slice(0, 10)}`;
-function addEvidence(type, file, summary) {
+const components: ComponentRow[] = [], relationships = [], workflows: Fields[] = [], evidence: Fields[] = [];
+const eid = (value: string) => `ev_${crypto.createHash('sha1').update(value).digest('hex').slice(0, 10)}`;
+function addEvidence(type: string, file: string | null | undefined, summary: string) {
   const safePath = reportPath(file);
   const rawSource = file ? String(file) : '';
   const sourcePath = rawSource.split('#')[0];
@@ -174,7 +177,7 @@ function addEvidence(type, file, summary) {
   if (!evidence.some(item => item.id === id)) evidence.push({ id, type, source_id: null, path: safePath, location: null, summary, content_hash: contentHash, observed_at: now, confidence: .5, confidence_kind: 'heuristic_weight_not_probability', sensitive: sensitiveSource });
   return id;
 }
-function addComponent(kind, subtype, name, file, category, description, details: { properties?: Record<string, unknown>; evidenceType?: string; evidencePath?: string; evidenceSummary?: string; idSeed?: string; [key: string]: unknown } = {}) {
+function addComponent(kind: string, subtype: string, name: string, file: string | null, category: string, description: string, details: { properties?: Record<string, unknown>; evidenceType?: string; evidencePath?: string; evidenceSummary?: string; idSeed?: string; [key: string]: unknown } = {}) {
   const { properties: extraProperties = {}, evidenceType = 'repository_scan', evidencePath = file, evidenceSummary = `Elemento ${subtype.replaceAll('_', ' ')} rilevato automaticamente.`, idSeed = file || '', ...componentDetails } = details;
   const id = `cmp_${crypto.createHash('sha1').update(`${kind}:${subtype}:${idSeed}:${name}`).digest('hex').slice(0, 10)}`;
   const ev = addEvidence(evidenceType, evidencePath, evidenceSummary);
@@ -183,7 +186,7 @@ function addComponent(kind, subtype, name, file, category, description, details:
   return id;
 }
 const materialCache = new Map();
-const safeText = file => {
+const safeText = (file: ScanFile) => {
   if (materialCache.has(file.relative)) return materialCache.get(file.relative).content;
   if (isSensitiveFile(file)) { excludeSensitive(file.relative); return ''; }
   const maxBytes = /\.(?:json|jsonc|toml|ya?ml)$/i.test(file.localRelative) ? 2 * 1024 * 1024 : 256000;
@@ -194,7 +197,7 @@ const safeText = file => {
     if (truncated) inaccessiblePaths.push({ path: file.relative, code: 'TRUNCATED_MATERIAL' });
     if (before.mtimeMs !== after.mtimeMs || before.size !== after.size) inaccessiblePaths.push({ path: file.relative, code: 'MATERIAL_CHANGED_DURING_CAPTURE' });
     materialCache.set(file.relative, { file, content, truncated }); return content;
-  } catch (error) {
+  } catch (cause) { const error: NodeJS.ErrnoException = cause instanceof Error ? cause : new Error(String(cause));
     inaccessiblePaths.push({ path: file.relative, code: error.code || 'READ_ERROR' });
     materialCache.set(file.relative, { file, content: '', truncated: true }); return '';
   }
@@ -202,26 +205,26 @@ const safeText = file => {
 const discovery = discoverSetup({ files: inventoryFiles, directories, readText: safeText, roots, isWithin });
 const files = discovery.files;
 const declarations = configuredWorkspace.tools || [];
-if (new Set(declarations.map(item => item.id)).size !== declarations.length) throw new Error('Duplicate declared tools');
-const primaryDeclarations = declarations.filter(item => item.role === 'primary');
+if (new Set(declarations.map((item: Fields) => item.id)).size !== declarations.length) throw new Error('Duplicate declared tools');
+const primaryDeclarations = declarations.filter((item: Fields) => item.role === 'primary');
 const explicitTool = primaryDeclarations.length === 1 ? primaryDeclarations[0].id : configuredWorkspace.reference_tool || 'auto';
 const toolAnalysis = analyzeAiToolSetup(files, { readText: safeText, explicitTool, directories: [] });
 if (declarations.length) {
-  toolAnalysis.resolution.applicable_tool_ids = [...new Set([...toolAnalysis.resolution.applicable_tool_ids, ...declarations.map(item => item.id)])];
-  toolAnalysis.resolution.primary_tool_ids = primaryDeclarations.map(item => item.id);
+  toolAnalysis.resolution.applicable_tool_ids = [...new Set([...toolAnalysis.resolution.applicable_tool_ids, ...declarations.map((item: Fields) => item.id)])];
+  toolAnalysis.resolution.primary_tool_ids = primaryDeclarations.map((item: Fields) => item.id);
   toolAnalysis.resolution.status = 'declared';
   toolAnalysis.resolution.requested = 'auto';
   toolAnalysis.resolution.rule = 'Explicit tool roles; signatures corroborate configuration only. Declared runtime versions remain unverified.';
 }
-const toolModes = { ...defaultToolModes, ...Object.fromEntries(declarations.map(item => [item.id, item.mode])), ...configuredWorkspace.tool_modes };
+const toolModes = { ...defaultToolModes, ...Object.fromEntries(declarations.map((item: Fields) => [item.id, item.mode])), ...configuredWorkspace.tool_modes };
 // Settings task paths are relative to each authorized workspace, not to the report.
-const workspaceTaskPath = (workspaceRoot, taskPath = '.') => roots.length > 1
-  ? path.posix.join(rootLabels.get(workspaceRoot), taskPath.replaceAll('\\', '/')) : taskPath;
-const aggregateRepositoryScopes = workspaceRoot => (configuredWorkspace.task_path || '.') === '.' && [...repositoryRoots].filter(repo => repo !== workspaceRoot && isWithin(workspaceRoot, repo)).length > 1;
-function applicableInstructions(artifacts, toolId, taskPath = '.', modes = {}) {
+const workspaceTaskPath = (workspaceRoot: string, taskPath = '.') => roots.length > 1
+  ? path.posix.join(rootLabels.get(workspaceRoot)!, taskPath.replaceAll('\\', '/')) : taskPath;
+const aggregateRepositoryScopes = (workspaceRoot: string) => (configuredWorkspace.task_path || '.') === '.' && [...repositoryRoots].filter(repo => repo !== workspaceRoot && isWithin(workspaceRoot, repo)).length > 1;
+function applicableInstructions(artifacts: Fields[], toolId: string, taskPath = '.', modes = {}) {
   return artifacts.filter(item => applicableInstructionsForTask([item], toolId, workspaceTaskPath(item.file.workspaceRoot, taskPath), modes, aggregateRepositoryScopes(item.file.workspaceRoot)).length);
 }
-function referenceStatus(target, file) {
+function referenceStatus(target: string, file: ScanFile|null|undefined) {
   if (excludedPaths.some(excluded => target === excluded || target.startsWith(excluded + '/'))) return 'excluded';
   if (file && isSensitiveFile(file)) return 'excluded';
   if (inaccessiblePaths.some(item => target === item.path || target.startsWith(item.path + '/'))) return 'unreadable';
@@ -233,7 +236,7 @@ const artifactPathValues = new Set(toolAnalysis.artifacts.flatMap(artifact => [
   ...(artifact.conflictsWith || []),
   ...(artifact.importedBy || [])
 ]).filter(Boolean));
-function sanitizeArtifactPathValue(value) {
+function sanitizeArtifactPathValue(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sanitizeArtifactPathValue);
   if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, sanitizeArtifactPathValue(item)]));
   if (typeof value !== 'string') return value;
@@ -242,7 +245,7 @@ function sanitizeArtifactPathValue(value) {
   }
   return artifactPathValues.has(value) ? reportPath(value) : value;
 }
-function sanitizeDiagnosticMessage(value) {
+function sanitizeDiagnosticMessage(value: string) {
   let result = String(value || '');
   const embeddedPaths = [...artifactPathValues].filter(source => path.isAbsolute(source) || source.includes('/')).sort((left, right) => right.length - left.length);
   for (const source of embeddedPaths) result = result.replaceAll(source, reportPath(source));
@@ -277,6 +280,7 @@ for (const toolId of toolAnalysis.resolution.applicable_tool_ids) {
   });
   referenceToolComponentIds.set(toolId, componentId);
   const component = components.find(item => item.id === componentId);
+  if(!component) throw Error("Tool component missing");
   for (const signal of detection?.signals.slice(1) || []) component.evidence_ids.push(addEvidence(signal.kind === 'workspace_directory' ? 'workspace_directory' : 'vendor_signature', signal.path, `${profile.name}: ${signal.detail}`));
 }
 
@@ -332,14 +336,14 @@ function semanticDetails(description: string, keywords: string[] = [], prompts: 
   const rules = { image_generation:/image|raster|illustration|photo/, computer_vision_review:/keypoint|mediapipe|pose|landmark|computer vision/, documentation_generation:/document|docx|word|google docs/, spreadsheet_editing:/spreadsheet|sheets|xlsx|excel/, presentation_authoring:/presentation|slides|pptx|powerpoint/, pdf_generation:/\bpdf\b/, github_management:/github|pull request|github actions|source control/, browser_control:/browser|navigate|click|screenshot|localhost/, website_building:/website|sites|landing page|web app/, template_creation:/template/, plugin_management:/plugin/, repository_analysis:/repository|code review|codebase/, validation:/validate|validation|test|lint|\bci\b/ };
   const capabilities = Object.entries(rules).filter(([, pattern]) => pattern.test(source)).map(([name]) => name);
   const outputTypes = [/json/.test(source)?'json':null,/image|png|jpg|webp/.test(source)?'image':null,/\bpdf\b/.test(source)?'pdf':null,/document|docx|word/.test(source)?'document':null,/spreadsheet|xlsx|sheets/.test(source)?'spreadsheet':null,/presentation|slides|pptx/.test(source)?'presentation':null,/report/.test(source)?'report':null].filter(Boolean);
-  return { capabilities, activation:{mode:'conditional',triggers:triggerWords.map(value=>({type:'keyword',value,weight:.55}))}, outputs:[...new Set(outputTypes)].map(type=>({type})) };
+  return { capabilities, activation:{mode:'conditional',triggers:triggerWords.map(value=>({type:'keyword',value,weight:.55}))}, outputs:[...new Set(outputTypes)].filter(v=>v!=null).map(type=>({type})) };
 }
 for (const artifact of toolAnalysis.artifacts.filter(item => item.category === 'behavior_contract')) {
   const behaviorComponent = components.find(component => component.id === instructionComponentIds.get(artifact));
   if (!behaviorComponent) continue;
   const text = safeText(artifact.file);
   const pathSelector = artifact.selectorMode === 'global' ? null : artifact.selector;
-  const ruleCount = text.split(/\r?\n/).filter(line => /^\s*(?:[-*]|\d+\.)\s+/.test(line)).length;
+  const ruleCount = text.split(/\r?\n/).filter((line: string) => /^\s*(?:[-*]|\d+\.)\s+/.test(line)).length;
   Object.assign(behaviorComponent, semanticDetails(text), {
     activation: artifact.kind === 'document'
       ? { mode: pathSelector ? 'conditional' : 'always', triggers: [{ type: pathSelector ? 'path_glob' : artifact.scopeKey?.startsWith('user') ? 'user_scope' : 'directory_scope', value: Array.isArray(pathSelector) ? pathSelector.join(',') : pathSelector || reportPath(instructionScope(artifact)) }] }
@@ -347,13 +351,13 @@ for (const artifact of toolAnalysis.artifacts.filter(item => item.category === '
     properties: { ...behaviorComponent.properties, extracted_from: reportPath(artifact.path), rule_count: ruleCount }
   });
 }
-function textDetails(file) {
+function textDetails(file: ScanFile) {
   const contentExcluded = isSensitiveFile(file);
   const text = analysisLevel === 'inventory' ? '' : safeText(file).slice(0, 128000);
   const frontmatter = text.match(/^---\s*\r?\n([\s\S]*?)\r?\n---/);
   const declared = frontmatter?.[1]?.match(/^description:\s*["']?(.+?)["']?\s*$/mi)?.[1]?.trim();
   const heading = text.match(/^#\s+(.+)$/m)?.[1]?.trim();
-  const paragraph = text.replace(/^---[\s\S]*?---\s*/,'').split(/\r?\n\s*\r?\n/).map(value=>value.replace(/^#+\s*/,'').trim()).find(value=>value && !value.startsWith('```'));
+  const paragraph = text.replace(/^---[\s\S]*?---\s*/,'').split(/\r?\n\s*\r?\n/).map((value: string)=>value.replace(/^#+\s*/,'').trim()).find((value: string)=>value && !value.startsWith('```'));
   const description = declared || paragraph || heading || `Artefatto ${path.basename(file.relative)}.`;
   return { description: description.slice(0, 1000), details: { ...semanticDetails(`${heading || ''} ${description}`), properties: { extracted_from: reportPath(file.relative), heading: heading || null, sensitive_content_excluded: contentExcluded } } };
 }
@@ -361,7 +365,7 @@ for (const file of files.filter(file => /^(?:agents|\.claude\/agents|\.github\/a
   const meta = textDetails(file);
   addComponent('agent', 'custom_agent', path.basename(file.relative, path.extname(file.relative)), file.relative, 'custom_agents', meta.description, meta.details);
 }
-function skillDetails(file) {
+function skillDetails(file: ScanFile) {
   const text = analysisLevel === 'inventory' ? '' : safeText(file);
   const frontmatter = text.match(/^---\s*\r?\n([\s\S]*?)\r?\n---/);
   const header = frontmatter?.[1] || '';
@@ -383,9 +387,9 @@ for (const file of files.filter(file => /(^|\/)SKILL\.md$/i.test(file.relative))
 const pluginManifests = files.filter(file => file.localRelative.endsWith('/.codex-plugin/plugin.json')).flatMap(file => {
   try { return [{ absolute: file.absolute, data: JSON.parse(safeText(file)) }]; } catch { return []; }
 });
-function pluginDetails(configuredName) {
+function pluginDetails(configuredName: string) {
   const [shortName, vendor] = configuredName.split('@');
-  const normalized = absolute => absolute.replaceAll('\\', '/').toLowerCase();
+  const normalized = (absolute: string) => absolute.replaceAll('\\', '/').toLowerCase();
   const candidate = pluginManifests.find(item => item.data.name === shortName && (!vendor || normalized(item.absolute).includes(`/${vendor.toLowerCase()}/`))) || pluginManifests.find(item => item.data.name === shortName);
   if (!candidate) return { description: 'Plugin abilitato nella configurazione Codex.', details: semanticDetails('', [shortName]) };
   const manifest = candidate.data;
@@ -407,7 +411,7 @@ for (const artifact of toolAnalysis.artifacts.filter(item => item.syntaxStatus !
       });
     {
       const configId = instructionComponentIds.get(artifact);
-      if (configId) relationships.push({ id: 'rel_config_file_' + targetId, source_id: configId, target_id: targetId, type: 'references', description: 'Elemento dichiarato nel file di configurazione; attivazione riportata nelle proprietà.', confidence: .5, verification_status: 'declared_only', evidence_ids: components.find(item => item.id === targetId).evidence_ids, properties: { relation_kind: 'configured', mechanism: 'configuration_file', disabled: entry.disabled } });
+      if (configId) relationships.push({ id: 'rel_config_file_' + targetId, source_id: configId, target_id: targetId, type: 'references', description: 'Elemento dichiarato nel file di configurazione; attivazione riportata nelle proprietà.', confidence: .5, verification_status: 'declared_only', evidence_ids: components.find(item => item.id === targetId)!.evidence_ids, properties: { relation_kind: 'configured', mechanism: 'configuration_file', disabled: entry.disabled } });
     }
     if (!entry.connectable) continue;
     for (const toolId of artifact.recognizedToolIds) {
@@ -415,7 +419,7 @@ for (const artifact of toolAnalysis.artifacts.filter(item => item.syntaxStatus !
       if (!sourceId || !(artifact.recognizedBy || []).some(binding => binding.tool === toolId && binding.validity?.applicability !== 'not_applicable' && (!toolModes[toolId] || binding.surface.replaceAll('-', '_') === toolModes[toolId].replaceAll('-', '_')))) continue;
       relationships.push({id:`rel_config_${sourceId}_${targetId}`,source_id:sourceId,target_id:targetId,type:'uses',
         description:`Elemento abilitato nella configurazione di ${toolAnalysis.profiles[toolId].name}; disponibilità dichiarata, esecuzione non verificata.`,
-        confidence:.5,verification_status:'declared_only',evidence_ids:components.find(item => item.id === targetId).evidence_ids,
+        confidence:.5,verification_status:'declared_only',evidence_ids:components.find(item => item.id === targetId)!.evidence_ids,
         properties:{relation_kind:'configured',configuration_path:reportPath(artifact.path)}});
     }
   }
@@ -455,7 +459,7 @@ for (const skill of components.filter(item => item.kind === 'skill')) {
 for (const [canonical, copies] of skillCopies) for (const skill of copies) {
   skill.properties.canonical_skill_name = canonical;
   if (copies.length < 2) continue;
-  skill.properties.copy_component_ids = copies.filter(copy => copy.id !== skill.id).map(copy => copy.id);
+  skill.properties.copy_component_ids = copies.filter((copy: Fields) => copy.id !== skill.id).map((copy: Fields) => copy.id);
   skill.properties.precedence = 'unresolved_client_and_task_dependent';
   const raw = rawComponentPaths.get(skill.id);
   const file = fileRecordIndex.get(raw);
@@ -468,19 +472,19 @@ for (const [canonical, copies] of skillCopies) for (const skill of copies) {
 // Only explicitly reached resources are represented. Corpus members remain metadata.
 const representedResourcePaths = new Set(components.map(component => rawComponentPaths.get(component.id)));
 for (const resource of discovery.resources) {
-  const documents = resource.members.filter(file => /\.(?:md|mdx|txt|adoc|rst)$/i.test(file.relative));
+  const documents = resource.members.filter((file: Fields) => /\.(?:md|mdx|txt|adoc|rst)$/i.test(file.relative));
   const index = files.find(file => file.relative === resource.consultation_index)
     || files.find(file => path.dirname(file.absolute) === resource.absolute && /^(?:index|readme)\.md$/i.test(path.basename(file.relative)));
   const purpose = index ? textDetails(index).description : null;
-  const skillCatalog = resource.members.some(file => /(?:^|\/)SKILL\.md$/i.test(file.relative));
+  const skillCatalog = resource.members.some((file: Fields) => /(?:^|\/)SKILL\.md$/i.test(file.relative));
   if (representedResourcePaths.has(resource.relative)) continue;
-  const documentCorpus = documents.length >= 2 && (index || !resource.members.some(file => /\.(?:[cm]?[jt]sx?|py|go|rs|java|cpp|cs)$/i.test(file.relative)));
+  const documentCorpus = documents.length >= 2 && (index || !resource.members.some((file: Fields) => /\.(?:[cm]?[jt]sx?|py|go|rs|java|cpp|cs)$/i.test(file.relative)));
   addComponent('folder', skillCatalog ? 'linked_skill_catalog' : documentCorpus ? 'documentation_collection' : 'linked_resource', path.basename(resource.absolute), resource.relative, skillCatalog ? 'skills' : documentCorpus ? 'documentation' : 'other',
     purpose || `Risorsa collegata dalle istruzioni o dalla configurazione; ${documents.length} documenti rilevati senza importare il corpus.`, {
       properties: { document_count: documents.length, discovery_status: 'linked',
-        index_present: documents.some(file => /^(?:index|readme)\.md$/i.test(path.basename(file.relative))),
+        index_present: documents.some((file: Fields) => /^(?:index|readme)\.md$/i.test(path.basename(file.relative))),
         optional: resource.optional, configured: resource.configured, purpose,
-        sample_paths: documents.slice(0, 20).map(file => reportPath(file.relative)) }
+        sample_paths: documents.slice(0, 20).map((file: Fields) => reportPath(file.relative)) }
     });
 }
 const representedPaths = new Set(components.map(component => rawComponentPaths.get(component.id)));
@@ -538,7 +542,7 @@ for (const component of components.filter(item => item.subtype === 'documentatio
     for (const entry of providerEntries(safeText(artifact.file), peers)) {
       const targetId = addComponent('service', 'configured_model_provider', entry.name, artifact.path, 'tool_integrations', 'Provider/proxy dichiarato tramite configurazione; disponibilità runtime non verificata.', { properties: { ...entry, declarations: entry.declarations.map(item => ({...item,path:reportPath(item.path)})), configuration_path: reportPath(artifact.path) } });
       const ev = addEvidence('configuration', artifact.path, 'Selezione provider alla riga ' + entry.selection_line + '; endpoint alla riga ' + entry.endpoint_line);
-      evidence.find(item => item.id === ev).location = 'line:' + entry.selection_line;
+      evidence.find(item => item.id === ev)!.location = 'line:' + entry.selection_line;
       const proofIds = [ev, ...entry.declarations.map(item => addEvidence('configuration', item.path, 'Modulo headroom.proxy e stesso endpoint nella medesima sezione; righe ' + item.module_line + ', ' + item.endpoint_line))];
       relationships.push({ id: 'rel_provider_' + targetId, source_id: configId, target_id: targetId, type: 'connects_to', description: 'Collegamento dichiarato tramite file di configurazione.', confidence: .5, verification_status: 'declared_only', evidence_ids: proofIds, properties: { relation_kind: 'configured', mechanism: 'configuration_file', configuration_path: reportPath(artifact.path) } });
     }
@@ -556,8 +560,8 @@ const manualTypeMap = {
   configuration: ['configuration', 'manual_configuration', 'configurations'], validation: ['workflow', 'validation_workflow', 'validation'],
   other: ['other', 'manual_component', 'other']
 };
-function addManualComponent(component, parentId = null) {
-  const [kind, subtype, category] = manualTypeMap[component.type] || manualTypeMap.other;
+function addManualComponent(component: ComponentRow, parentId: string|null = null) {
+  const [kind, subtype, category] = manualTypeMap[component.type as keyof typeof manualTypeMap] || manualTypeMap.other;
   const childCount = component.elements?.length || 0;
   const id = addComponent(kind, subtype, component.name, component.path || null, category, component.description || `Componente ${component.type} dichiarato manualmente.`, {
     parent_id: parentId,
@@ -579,10 +583,10 @@ function loadToolGlossary() {
  if(!fs.existsSync(glossaryPath))return [];
  const rows=fs.readFileSync(glossaryPath,'utf8').split(/\r?\n/).filter(line=>line.startsWith('|')).map(line=>line.split('|').slice(1,-1).map(value=>value.trim()));
  const headers=rows.shift() || [];
- const cell=(row,name)=>row[headers.indexOf(name)] || '';
+ const cell=(row: Fields,name: string)=>row[headers.indexOf(name)] || '';
  return rows.filter(row=>row[0]&&!/^[-:]+$/.test(row[0])).map(row=>({
   name:cell(row,'Nome canonico'), label:cell(row,'Label'), category:cell(row,'Categoria'),
-  aliases:cell(row,'Alias rilevabili').split(',').map(value=>value.trim()).filter(Boolean),
+  aliases:cell(row,'Alias rilevabili').split(',').map((value: string)=>value.trim()).filter(Boolean),
   repository:cell(row,'Repository'), summary:cell(row,'Funzione essenziale')
  })).filter(item=>item.name&&item.aliases.length);
 }
@@ -593,8 +597,8 @@ const configTexts = configCandidates.flatMap(file => {
 });
 const promptCorpus = chatSamples.map(sample => sample.prompt).join('\n').toLowerCase();
 const invokedToolNames = chatSamples.flatMap(sample => sample.observed_tools || []).map(value => value.toLowerCase());
-const escaped = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-function isConfiguredToolReference(text, aliases) {
+const escaped = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function isConfiguredToolReference(text: string, aliases: string[]) {
   return aliases.some(alias => {
     const escapedAlias = escaped(alias.toLowerCase());
     const contextualKey = '[\\w.-]*?(?:tool|plugin|filter|compressor|provider|runtime|command|package)[\\w.-]*';
@@ -604,10 +608,10 @@ function isConfiguredToolReference(text, aliases) {
   });
 }
 for (const tool of glossary) {
-  const patterns = tool.aliases.filter(alias => alias.length >= 3).map(alias => new RegExp(`(^|[^\\p{L}\\p{N}_-])${escaped(alias.toLowerCase())}([^\\p{L}\\p{N}_-]|$)`, 'u'));
+  const patterns = tool.aliases.filter((alias: string) => alias.length >= 3).map((alias: string) => new RegExp(`(^|[^\\p{L}\\p{N}_-])${escaped(alias.toLowerCase())}([^\\p{L}\\p{N}_-]|$)`, 'u'));
   const configMatches = configTexts.filter(source => isConfiguredToolReference(source.text, tool.aliases));
-  const invocationMatches = invokedToolNames.filter(name => patterns.some(pattern => pattern.test(name)));
-  const mentionMatch = patterns.some(pattern => pattern.test(promptCorpus));
+  const invocationMatches = invokedToolNames.filter(name => patterns.some((pattern: RegExp) => pattern.test(name)));
+  const mentionMatch = patterns.some((pattern: RegExp) => pattern.test(promptCorpus));
   if (!configMatches.length && !invocationMatches.length) continue;
   if (components.some(component => component.name.toLowerCase() === tool.name.toLowerCase())) continue;
   const usageStatus = invocationMatches.length ? 'used' : 'configured';
@@ -653,7 +657,7 @@ for (const artifact of toolAnalysis.artifacts) {
 if (toolAnalysis.resolution.status === 'multiple') toolAnalysis.diagnostics.push({ code: 'multiple_reference_tools', severity: 'informational', toolId: null, paths: toolAnalysis.resolution.candidates.flatMap(candidate => candidate.evidence_paths), message: 'Più tool AI hanno firme esclusive indipendenti: tutti i profili vengono applicati e tutti i tool rilevati restano possibili tool principali, senza sceglierne uno solo.' });
 if (toolAnalysis.resolution.status === 'undetermined') toolAnalysis.diagnostics.push({ code: 'reference_tool_undetermined', severity: 'medium', toolId: null, paths: toolAnalysis.resolution.candidates.flatMap(candidate => candidate.evidence_paths), message: 'Sono presenti soltanto artefatti condivisi: non è possibile attribuire con rigore il setup a Codex, Claude Code o GitHub Copilot.' });
 // Keep declared resources in the inventory even when discovery found no target.
-const intendedByRoot = new Map(roots.map(workspaceRoot => [workspaceRoot, (configuredWorkspace.workflow_components || []).map(item => ({
+const intendedByRoot = new Map(roots.map(workspaceRoot => [workspaceRoot, (configuredWorkspace.workflow_components || []).map((item: Fields) => ({
   ...item, path: workspaceTaskPath(workspaceRoot, item.path), scope: workspaceTaskPath(workspaceRoot, item.scope || '.')
 }))]));
 for (const intended of intendedByRoot.values()) for (const item of intended) {
@@ -667,7 +671,7 @@ for (const intended of intendedByRoot.values()) for (const item of intended) {
 }
 const analyses = roots.map(workspaceRoot => analyzeInstructionLinks({
   artifacts: toolAnalysis.artifacts.filter(item => item.file.workspaceRoot === workspaceRoot),
-  targets: components.filter(component => component.subtype !== 'reference_ai_coding_tool' && (!component.parent_id || component.subtype === 'documentation_collection' || component.kind === 'knowledge_base' || intendedByRoot.get(workspaceRoot).some(item => item.path === rawComponentPaths.get(component.id))))
+  targets: components.filter(component => component.subtype !== 'reference_ai_coding_tool' && (!component.parent_id || component.subtype === 'documentation_collection' || component.kind === 'knowledge_base' || intendedByRoot.get(workspaceRoot).some((item: Fields) => item.path === rawComponentPaths.get(component.id))))
     .map(component => ({ id: component.id, path: rawComponentPaths.get(component.id) }))
     .filter(item => roots.length === 1 || item.path === rootLabels.get(workspaceRoot) || item.path?.startsWith(rootLabels.get(workspaceRoot) + '/')),
   toolIds: toolAnalysis.resolution.applicable_tool_ids,
@@ -678,7 +682,7 @@ const analyses = roots.map(workspaceRoot => analyzeInstructionLinks({
   incomplete: inaccessiblePaths.length > 0
 }));
 const linkAnalysis = { ...analyses[0], task_path: configuredWorkspace.task_path || '.' };
-for (const key of ['bindings', 'gaps', 'references', 'records']) linkAnalysis[key] = analyses.flatMap(item => item[key]);
+for (const key of ['bindings', 'gaps', 'references', 'records'] as const) linkAnalysis[key] = analyses.flatMap(item => item[key]);
 for (const binding of linkAnalysis.bindings) {
   const sourceId = referenceToolComponentIds.get(binding.tool_id);
   const targetComponent = components.find(item => item.id === binding.target_id);
@@ -689,7 +693,7 @@ for (const binding of linkAnalysis.bindings) {
       const qualification = { tool_id: binding.tool_id, source_path: reportPath(binding.source_path), line: binding.line,
         scope: binding.scope, conditions: binding.conditions, contract_id: contract.id };
       const knowledgeBindings = targetComponent.properties.knowledge_bindings || [];
-      if (!knowledgeBindings.some(item => item.contract_id === contract.id)) knowledgeBindings.push(qualification);
+      if (!knowledgeBindings.some((item: Fields) => item.contract_id === contract.id)) knowledgeBindings.push(qualification);
       targetComponent.kind = 'knowledge_base';
       targetComponent.subtype = 'managed_document_corpus';
       targetComponent.description = `${targetComponent.properties.purpose ? targetComponent.properties.purpose + ' ' : ''}Corpus di ${targetComponent.properties.document_count} fonti la cui consultazione è prescritta al tool AI.`;
@@ -713,7 +717,7 @@ for (const binding of linkAnalysis.bindings) {
   if (!sourceId) continue;
   const evidenceId = addEvidence('repository_scan', binding.source_path, redactPrompt(binding.excerpt));
   const item = evidence.find(item => item.id === evidenceId);
-  item.location = `line:${binding.line}`;
+  if(item) item.location = `line:${binding.line}`;
   relationships.push({ id: `rel_${crypto.createHash('sha1').update(`${sourceId}:${binding.target_id}:${binding.source_path}:${binding.line}`).digest('hex').slice(0,10)}`, source_id: sourceId, target_id: binding.target_id, type: 'reads_from', description: 'Consultazione prescritta da una regola esplicita applicabile; rispetto runtime non osservato.', confidence: 1, verification_status: 'declared_only', evidence_ids: [evidenceId], properties: { relation_kind: 'contractual', contract_id: linkAnalysis.records.find(record => record.tool_id === binding.tool_id && record.target_id === binding.target_id && record.line === binding.line)?.id, binding_method: binding.method, instruction_path: reportPath(binding.source_path), line: binding.line, declared_obligation: true } });
 }
 // Represent the actual consultation entry points, with paths and source links.
@@ -761,7 +765,7 @@ for (const collection of components.filter(item => (item.kind === 'knowledge_bas
       collection.tags = ['knowledge_bases'];
       for (const {ref, origin, toolId, applicable} of qualified) {
         const ev = addEvidence('instruction_file', ref.source_path, ref.excerpt);
-        evidence.find(item => item.id === ev).location = `line:${ref.line}`;
+        evidence.find(item => item.id === ev)!.location = `line:${ref.line}`;
         collection.evidence_ids.push(ev);
         const properties = { relation_kind: 'available', instruction_path: reportPath(ref.source_path), line: ref.line,
           scope: reportPath(instructionScope(origin)), conditions: ref.conditions, applicable_to_current_task: applicable, declared_obligation: false };
@@ -782,7 +786,7 @@ for (const collection of components.filter(item => (item.kind === 'knowledge_bas
   for (const entry of entryPoints) relationships.push({ id: `rel_entry_${collection.id}_${entry.component_id}`,
     source_id: collection.id, target_id: entry.component_id, type: entry.role === 'contract' ? 'documented_by' : 'references',
     description: `Punto di consultazione della raccolta: ${entry.role}.`, confidence: 1, verification_status: 'declared_only',
-    evidence_ids: components.find(item => item.id === entry.component_id).evidence_ids,
+    evidence_ids: components.find(item => item.id === entry.component_id)!.evidence_ids,
     properties: { relation_kind: 'structural', consultation_role: entry.role } });
 }
 for (const ref of discovery.references.filter(item => item.operational && item.status === 'present')) {
@@ -799,6 +803,7 @@ for (const ref of discovery.references.filter(item => item.operational && item.s
 }
 for (const gap of linkAnalysis.gaps.filter(gap => linkAnalysis.records.some(record => record.tool_id === gap.tool_id && record.target_id === gap.target_id && record.required === true))) {
   const target = components.find(item => item.id === gap.target_id);
+  if(!target) continue;
   target.properties.connection_status = target.properties.connection_status === 'binding_declared' ? 'partial_binding' : 'missing_binding';
 }
 const applicableArtifacts = [...new Set(toolAnalysis.resolution.applicable_tool_ids.flatMap(id => applicableInstructions(toolAnalysis.artifacts, id, configuredWorkspace.task_path || '.', toolModes)))];
@@ -829,7 +834,7 @@ const snapshot: { id?: string; static_contracts?: typeof contracts; tool_context
   content_policy: 'redacted_line_preserving_excerpt_snapshot'
 };
 snapshot.id = snapshotId(snapshot);
-const citationFor = (source, line = 1) => {
+const citationFor = (source: string, line = 1) => {
   const file = snapshotFiles.find(item => item.path === reportPath(source));
   const text = file?.content.split('\n')[line - 1];
   return text ? [{ path: file.path, start_line: line, end_line: line, excerpt: text }] : [];
@@ -837,14 +842,13 @@ const citationFor = (source, line = 1) => {
 const contracts = { version: '2.0.0', records: linkAnalysis.records.map(item => ({
   ...item, source_path: item.source_path ? reportPath(item.source_path) : null,
   reference_chain: item.reference_chain.map(reportPath),
-  evidence: item.evidence.flatMap(citation => citationFor(citation.path, citation.start_line)),
+  evidence: item.evidence.flatMap((citation: Fields) => citationFor(citation.path, citation.start_line)),
   excerpt: item.excerpt ? redactPrompt(item.excerpt) : null,
   resolved_path: item.resolved_path ? reportPath(item.resolved_path) : null,
   source_component_id: referenceToolComponentIds.get(item.tool_id)
 })), unassociated_component_ids: components.filter(component => !component.parent_id && component.subtype !== 'reference_ai_coding_tool' && !linkAnalysis.records.some(record => record.target_id === component.id)).map(item => item.id) };
 for (const relationship of relationships) {
-  relationship.properties ||= {};
-  if(!relationship.properties.relation_kind) throw Error('Missing relationship semantics: '+relationship.id);
+  if(!relationship.properties?.relation_kind) throw Error('Missing relationship semantics: '+relationship.id);
 }
 for (const component of components) {
   component.properties ||= {};
@@ -865,10 +869,10 @@ console.log(summary ? JSON.stringify({
 return sanitizedDocument;
 }
 
-export function descriptionSummary(document) {
+export function descriptionSummary(document: Report) {
   const description = document.extensions['org.awdf.description'];
   const context = description.snapshot.tool_context;
-  const counts = {};
+  const counts:Record<string,Record<string,number>> = {};
   for (const component of document.components) {
     const category = component.properties?.setup_category || component.kind;
     counts[category] ||= {};
@@ -884,6 +888,6 @@ export function descriptionSummary(document) {
       captured: description.instruction_sources.filter(source => source.content_status === 'captured').length,
       snapshot_files: description.snapshot.files.length },
     resource_contracts: { counts: contracts, required: description.snapshot.static_contracts.records.filter(record => record.required === true).map(record => ({ target_id: record.target_id, tool_id: record.tool_id, scope: record.scope, status: record.status })) },
-    unverified_items: document.unverified_items.reduce((counts, item) => { counts[item.code] = (counts[item.code] || 0) + 1; return counts; }, {}),
+    unverified_items: document.unverified_items.reduce((counts: Fields, item: Fields) => { counts[item.code] = (counts[item.code] || 0) + 1; return counts; }, {}),
     limitations: document.limitations };
 }

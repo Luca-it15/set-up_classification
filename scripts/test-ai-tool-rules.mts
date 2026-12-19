@@ -1,3 +1,4 @@
+import type { ComponentRow } from "../src/domain.ts";
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -58,7 +59,7 @@ const COPILOT_ROOT_CLAUDE_MD_SURFACES = [
   'copilot_cloud_agent_vscode',
   'copilot_cloud_agent_xcode'
 ];
-const analyze = (entries, explicitTool = 'auto', selectedRoot = workspaceRoot) => {
+const analyze = (entries: Record<string,string>, explicitTool = 'auto', selectedRoot = workspaceRoot) => {
   const files = Object.keys(entries).map(relative => ({
     absolute: `${selectedRoot}\\${relative.replaceAll('/', '\\')}`,
     relative,
@@ -115,8 +116,8 @@ const analyze = (entries, explicitTool = 'auto', selectedRoot = workspaceRoot) =
   });
   assert.equal(result.resolution.status, 'single');
   assert.deepEqual(result.resolution.primary_tool_ids, ['codex']);
-  assert.equal(result.artifacts.find(item => item.format === 'agents_instructions').activation, 'shadowed_by_override');
-  assert.equal(result.artifacts.find(item => item.format === 'codex_agents_override').canonicalOwner, 'openai_codex');
+  assert.equal(result.artifacts.find(item => item.format === 'agents_instructions')!.activation, 'shadowed_by_override');
+  assert.equal(result.artifacts.find(item => item.format === 'codex_agents_override')!.canonicalOwner, 'openai_codex');
 }
 
 {
@@ -127,11 +128,11 @@ const analyze = (entries, explicitTool = 'auto', selectedRoot = workspaceRoot) =
   assert.equal(result.resolution.status, 'undetermined');
   assert.deepEqual(result.resolution.primary_tool_ids, []);
   assert.deepEqual(result.resolution.candidates.map(item => item.tool_id).sort(), ['claude_code', 'codex', 'github_copilot']);
-  const mcpBindings = result.artifacts.find(item => item.format === 'shared_mcp_configuration').recognizedBy;
+  const mcpBindings = result.artifacts.find(item => item.format === 'shared_mcp_configuration')!.recognizedBy;
   assert.deepEqual(mcpBindings.map(binding => `${binding.tool}:${binding.surface}`).sort(), ['claude_code:claude_code', 'github_copilot:copilot_cli']);
-  assert.equal(mcpBindings.find(binding => binding.tool === 'claude_code').officialSource, 'https://code.claude.com/docs/en/mcp');
-  assert.match(mcpBindings.find(binding => binding.tool === 'github_copilot').officialSource, /add-mcp-servers$/);
-  const agentsBindings = result.artifacts.find(item => item.format === 'agents_instructions').recognizedBy
+  assert.equal(mcpBindings.find(binding => binding.tool === 'claude_code')!.officialSource, 'https://code.claude.com/docs/en/mcp');
+  assert.match(mcpBindings.find(binding => binding.tool === 'github_copilot')!.officialSource, /add-mcp-servers$/);
+  const agentsBindings = result.artifacts.find(item => item.format === 'agents_instructions')!.recognizedBy
     .filter(binding => binding.tool === 'github_copilot')
     .map(binding => binding.surface)
     .sort();
@@ -145,12 +146,14 @@ const analyze = (entries, explicitTool = 'auto', selectedRoot = workspaceRoot) =
   const result = analyze({ '.claude/settings.json': '{"permissions":{"deny":["Bash(rm:*)"]},"hooks":{"PreToolUse":[]}}' });
   assert.deepEqual(result.resolution.primary_tool_ids, ['claude_code']);
   const permissions = result.artifacts.find(item => item.format === 'claude_settings_permissions');
+  assert.ok(permissions);
   const hooks = result.artifacts.find(item => item.format === 'claude_settings_hooks');
+  assert.ok(hooks);
   assert.deepEqual(permissions.recognizedBy.map(binding => binding.tool), ['claude_code']);
   assert.equal(permissions.recognizedBy[0].officialSource, 'https://code.claude.com/docs/en/permissions');
   assert.deepEqual(hooks.recognizedBy.map(binding => binding.tool).sort(), ['claude_code', 'github_copilot']);
   assert.equal(hooks.recognizedBy.filter(binding => binding.tool === 'github_copilot').every(binding => binding.surface === 'copilot_cli_subset'), true);
-  assert.match(hooks.recognizedBy.find(binding => binding.tool === 'github_copilot').officialSource, /custom-instructions-support$/);
+  assert.match(hooks.recognizedBy.find(binding => binding.tool === 'github_copilot')!.officialSource, /custom-instructions-support$/);
 }
 
 {
@@ -162,9 +165,11 @@ const analyze = (entries, explicitTool = 'auto', selectedRoot = workspaceRoot) =
   assert.equal(result.resolution.status, 'single');
   assert.deepEqual(result.resolution.primary_tool_ids, ['claude_code']);
   const scopedRule = result.artifacts.find(item => item.format === 'claude_rule');
+  assert.ok(scopedRule);
   assert.deepEqual(scopedRule.selector, ['src/**/*.js']);
-  assert.equal(result.artifacts.find(item => item.format === 'claude_memory').importsAgents, true);
+  assert.equal(result.artifacts.find(item => item.format === 'claude_memory')!.importsAgents, true);
   const importedAgents = result.artifacts.find(item => item.format === 'agents_instructions');
+  assert.ok(importedAgents);
   assert.equal(importedAgents.recognizedBy.some(binding => binding.tool === 'claude_code' && binding.mode === 'explicit_import'), true);
 }
 
@@ -186,7 +191,7 @@ const analyze = (entries, explicitTool = 'auto', selectedRoot = workspaceRoot) =
     result.artifacts[0].recognizedBy.filter(binding => binding.tool === 'github_copilot').map(binding => binding.surface),
     ['copilot_cli']
   );
-  assert.match(result.artifacts[0].recognizedBy.find(binding => binding.tool === 'github_copilot').officialSource, /add-custom-instructions$/);
+  assert.match(result.artifacts[0].recognizedBy.find(binding => binding.tool === 'github_copilot')!.officialSource, /add-custom-instructions$/);
 }
 
 {
@@ -214,10 +219,10 @@ const analyze = (entries, explicitTool = 'auto', selectedRoot = workspaceRoot) =
   });
   assert.equal(result.resolution.status, 'single');
   assert.deepEqual(result.resolution.primary_tool_ids, ['github_copilot']);
-  assert.equal(result.artifacts.find(item => item.format === 'copilot_path_instructions').selector, 'src/**/*.jsx');
-  assert.equal(result.artifacts.find(item => item.format === 'copilot_setup_workflow').syntaxStatus, 'unverified');
-  const pathBindings = result.artifacts.find(item => item.format === 'copilot_path_instructions').recognizedBy;
-  const bindings = result.artifacts.find(item => item.format === 'copilot_repository_instructions').recognizedBy;
+  assert.equal(result.artifacts.find(item => item.format === 'copilot_path_instructions')!.selector, 'src/**/*.jsx');
+  assert.equal(result.artifacts.find(item => item.format === 'copilot_setup_workflow')!.syntaxStatus, 'unverified');
+  const pathBindings = result.artifacts.find(item => item.format === 'copilot_path_instructions')!.recognizedBy;
+  const bindings = result.artifacts.find(item => item.format === 'copilot_repository_instructions')!.recognizedBy;
   assert.equal(bindings.every(binding => typeof binding.surface === 'string' && !Array.isArray(binding.surface)), true);
   assert.equal(bindings.every(binding => binding.scope && binding.validity && binding.lifecycle && binding.enforcement), true);
   assert.deepEqual(bindings.map(binding => binding.surface).sort(), COPILOT_REPOSITORY_SURFACES);
@@ -258,7 +263,7 @@ const analyze = (entries, explicitTool = 'auto', selectedRoot = workspaceRoot) =
   assert.equal(result.resolution.status, 'multiple');
   assert.deepEqual(result.resolution.primary_tool_ids, ['codex', 'claude_code', 'github_copilot']);
   assert.deepEqual(result.resolution.applicable_tool_ids.sort(), ['claude_code', 'codex', 'github_copilot']);
-  assert.match(result.artifacts.find(item => item.format === 'codex_project_config').recognizedBy[0].officialSource, /config-basic$/);
+  assert.match(result.artifacts.find(item => item.format === 'codex_project_config')!.recognizedBy[0].officialSource, /config-basic$/);
 }
 
 {
@@ -276,7 +281,7 @@ const analyze = (entries, explicitTool = 'auto', selectedRoot = workspaceRoot) =
 
 {
   const result = analyze({ 'AGENTS.md': '- Base rule.', 'AGENTS.override.md': '   \n' });
-  assert.notEqual(result.artifacts.find(item => item.format === 'agents_instructions').activation, 'shadowed_by_override');
+  assert.notEqual(result.artifacts.find(item => item.format === 'agents_instructions')!.activation, 'shadowed_by_override');
   assert.equal(result.diagnostics.some(item => item.code === 'empty_codex_agents_override'), true);
 }
 
@@ -321,22 +326,24 @@ console.log('AI tool profile and instruction-resolution tests passed.');
   fs.mkdirSync(path.join(setup.workspace,'.tmp-evidence-checks','.claude'),{recursive:true});
   const report=describeWorkspace([setup.workspace,setup.output,setup.settingsFile]);
   for(const id of ['claude_code','github_copilot']) {
-    const tool=report.components.find(component=>component.subtype==='reference_ai_coding_tool'&&component.properties.tool_id===id);
+    const tool=report.components.find((component: ComponentRow)=>component.subtype==='reference_ai_coding_tool'&&component.properties.tool_id===id);
     assert.equal(tool,undefined,'Directory presence alone is outside setup description scope');
   }
   setup.settings.workspace.excluded=['.claude','.copilot'];
   fs.writeFileSync(setup.settingsFile,JSON.stringify(setup.settings));
   const excluded=describeWorkspace([setup.workspace,setup.output,setup.settingsFile]);
-  assert.deepEqual(excluded.components.filter(component=>component.subtype==='reference_ai_coding_tool').map(component=>component.properties.tool_id),['codex']);
+  assert.deepEqual(excluded.components.filter((component: ComponentRow)=>component.subtype==='reference_ai_coding_tool').map((component: ComponentRow)=>component.properties.tool_id),['codex']);
 }
 
 const appFiles=['.github/github-app.yml','.agents/skills/shared/SKILL.md'].map(relative=>({relative,localRelative:relative,workspaceRoot,absolute:path.join(workspaceRoot,relative)}));
 const appAnalysis=analyzeAiToolSetup(appFiles,{readText:file=>file.relative.endsWith('.yml')?'instructions: |\n  Use bun.':'---\nname: shared\ndescription: Shared workflow\n---'});
 const appArtifact=appAnalysis.artifacts.find(a=>a.format==='copilot_app_configuration');
+assert.ok(appArtifact);
 assert.ok(appArtifact.recognizedBy.some(b=>b.surface==='copilot_app'));
 assert.ok(!appArtifact.recognizedBy.some(b=>b.surface==='copilot_cli'));
 assert.ok(appArtifact.activationRequirements.length);
 const sharedSkill=appAnalysis.artifacts.find(a=>a.format==='shared_agent_skill');
+assert.ok(sharedSkill);
 assert.deepEqual(sharedSkill.recognizedToolIds,['codex','github_copilot']);
 assert.equal(sharedSkill.canonicalOwner,'agent_skills_standard');
 assert.ok(sharedSkill.recognizedBy.filter(b=>b.tool==='github_copilot').every(b=>b.surface.startsWith('copilot')));

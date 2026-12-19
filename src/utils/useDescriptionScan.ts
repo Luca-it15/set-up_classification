@@ -34,7 +34,7 @@ export function useDescriptionScan(onReport: (report: ReportResponse) => void | 
   }, [attempt]);
   useEffect(() => {
     if (job.status !== 'running' || checking) return;
-    let active = true, timer;
+    let active = true, timer: ReturnType<typeof setTimeout>;
     const poll = async () => {
       try {
         const value = await fetchJson<DescriptionJob>('/api/describe', { cache: 'no-store' });
@@ -50,7 +50,7 @@ export function useDescriptionScan(onReport: (report: ReportResponse) => void | 
         }
         locked.current = false;
         setJob(value); setError('');
-      } catch (reason) {
+      } catch (cause) { const reason = cause instanceof Error ? cause : new Error(String(cause));
         if (active) setError(reason.message);
       }
     };
@@ -62,7 +62,7 @@ export function useDescriptionScan(onReport: (report: ReportResponse) => void | 
     locked.current = true; setRequesting(true); setError('');
     try {
       setJob(await fetchJson<DescriptionJob>('/api/describe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }));
-    } catch (reason) {
+    } catch (cause) { const reason = cause instanceof Error ? cause : new Error(String(cause));
       locked.current = false; setError(reason.message);
     } finally { setRequesting(false); }
   };

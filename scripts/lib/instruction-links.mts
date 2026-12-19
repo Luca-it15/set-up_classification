@@ -1,14 +1,15 @@
+import type { Fields, ScanFile, Binding } from "../../src/domain.ts";
 import path from 'node:path';
 import crypto from 'node:crypto';
-const normalize = value => String(value || '').replaceAll('\\', '/').replace(/^\.\//, '').replace(/\/$/, '');
-const within = (parent, target) => parent === '.' || !parent || target === parent || target.startsWith(parent + '/');
-const wildcard = (pattern, target) => {
+const normalize = (value: string) => String(value || '').replaceAll('\\', '/').replace(/^\.\//, '').replace(/\/$/, '');
+const within = (parent: string, target: string) => parent === '.' || !parent || target === parent || target.startsWith(parent + '/');
+const wildcard = (pattern: string, target: string) => {
   const escaped = normalize(pattern).replace(/[.+^$()|[\]\\{}]/g, '\\$&').replaceAll('**/', '§').replaceAll('**', '¶').replaceAll('*', '[^/]*').replaceAll('§', '(?:.*/)?').replaceAll('¶', '.*');
   return new RegExp('^' + escaped + '$').test(target);
 };
-export function bindingDirective(line) { return directive(line) !== null; }
+export function bindingDirective(line: string) { return directive(line) !== null; }
 // Extraction grammar only. Quality, contradictions and arbitrary prose require review.
-function directive(line) {
+function directive(line: string) {
   let value = line.trim().replace(/^(?:[-*]|\d+\.)\s+/, '');
   if (/\b(?:not|never|don't|unless|except|example|optional|may|could|should|non|mai|salvo|eccetto|esempio|facoltativo|puoi|potresti)\b/i.test(value)) return null;
   const conditions = [];
@@ -29,8 +30,8 @@ function directive(line) {
   else if (/\b(?:before|after|prima|dopo|only|solo|if|se|when|quando)\b/i.test(tail)) conditions.push({ type: 'unresolved', value: tail });
   return { action: match[1], conditions };
 }
-function linesOf(content) {
-  let fenced = false, exampleDepth = null, comment = false;
+function linesOf(content: string) {
+  let fenced = false, exampleDepth: number|null = null, comment = false;
   return content.split(/\r?\n/).flatMap((line, index) => {
     if (comment) { if (line.includes('-->')) comment = false; return []; }
     if (line.includes('<!--')) { if (!line.includes('-->')) comment = true; return []; }
@@ -48,7 +49,7 @@ function linesOf(content) {
   });
 }
 // Built once per inventory/analysis. Lookups depend only on path depth.
-export function pathPrefixes(value) {
+export function pathPrefixes(value: string) {
   const result = [];
   let current = normalize(path.posix.normalize(value));
   while (current && current !== '.') {
@@ -59,8 +60,8 @@ export function pathPrefixes(value) {
   }
   return result;
 }
-export const compactExcerpt = value => String(value || '').replace(/\s+/g, ' ').trim().slice(0, 240);
-export function filesystemPath(value) {
+export const compactExcerpt = (value: string) => String(value || '').replace(/\s+/g, ' ').trim().slice(0, 240);
+export function filesystemPath(value: string) {
   if (!value || /^[a-z][a-z0-9+.-]*:\/\//i.test(value)) return false;
   if (/[|;&<>\x60\r\n"'={}()[\]]/.test(value) || /(?:^|\s)-{1,2}\w|\$|\s[+*/-]\s/.test(value)) return false;
   // A path with spaces needs a recognizable file suffix or explicit path syntax.
@@ -69,7 +70,7 @@ export function filesystemPath(value) {
   if (/^[\w.-]+\s+(?:run|exec|install|add|commit|checkout|push|pull|test|build)\s+|^\S+\s+\.{1,2}[\/\\]/i.test(value)) return false;
   return value !== '.' && value !== '..';
 }
-function pathsOf(line, targets = new Set(), source = '.') {
+function pathsOf(line: string, targets = new Set(), source = '.') {
   const marked = [...line.matchAll(/\x60([^\x60\n]+)\x60|\]\(([^)\s]+)\)|(?:^|\s)@([^\s]+\.md)(?=\s|$)/g)].map(match => {
     let value = match[1] || match[2] || match[3];
     // Decode Markdown URL paths only; literal filesystem paths stay literal.
@@ -88,7 +89,7 @@ function pathsOf(line, targets = new Set(), source = '.') {
     .map(value => ({ value, imported: false }));
   return [...new Map([...explicit, ...bare].map(ref => [ref.value, ref])).values()];
 }
-function resolve(source, value) {
+function resolve(source: string, value: string) {
   const local = value.split('#')[0].replaceAll('\\', '/');
   if (/^[a-z]+:\/\//i.test(local)) return null;
   if (!local || path.posix.isAbsolute(local) || /^[A-Z]:/i.test(local)) return { path: local, outside: true };
@@ -96,7 +97,7 @@ function resolve(source, value) {
   return { path: target, outside: target === '..' || target.startsWith('../') };
 }
 // Discovery keeps optional availability separate from contractual obligations.
-export function setupResourceReferences(content, targets: string[] | Set<string> = [], { claudeImports = false, sourceDirectory = '.' } = {}) {
+export function setupResourceReferences(content: string, targets: string[] | Set<string> = [], { claudeImports = false, sourceDirectory = '.' } = {}) {
   const targetIndex = targets instanceof Set ? targets : new Set(targets.map(normalize));
   let requiredContextTable = false;
   return linesOf(content).flatMap(({ line, original, number }) => {
@@ -116,16 +117,16 @@ export function setupResourceReferences(content, targets: string[] | Set<string>
     }));
   });
 }
-export function instructionScope(artifact) {
+export function instructionScope(artifact: Fields) {
   const name = normalize(artifact.path);
   const special = name.match(/^(.*?)(?:\.claude\/|\.github\/)/);
   return special ? special[1].replace(/\/$/, '') || '.' : path.posix.dirname(name);
 }
-export function applicableInstructions(artifacts, toolId, taskPath = '.', toolModes = {}, aggregateRepositoryScopes = false) {
+export function applicableInstructions(artifacts: Fields[], toolId: string, taskPath = '.', toolModes:Record<string,string> = {}, aggregateRepositoryScopes = false) {
   return artifacts.filter(artifact => {
     if (artifact.category !== 'behavior_contract' || !artifact.readable || artifact.syntaxStatus === 'invalid' || artifact.activation === 'shadowed_by_override' || !artifact.recognizedToolIds.includes(toolId)) return false;
-    const modes = (artifact.recognizedBy || []).filter(binding => binding.tool === toolId);
-    if (toolModes[toolId] && modes.length && !modes.some(binding => binding.surface.replaceAll('-', '_') === toolModes[toolId].replaceAll('-', '_') && binding.validity?.applicability !== 'not_applicable')) return false;
+    const modes = (artifact.recognizedBy || []).filter((binding: Binding) => binding.tool === toolId);
+    if (toolModes[toolId] && modes.length && !modes.some((binding: Binding) => binding.surface.replaceAll('-', '_') === toolModes[toolId].replaceAll('-', '_') && binding.validity?.applicability !== 'not_applicable')) return false;
     if (toolId === 'github_copilot' && !toolModes[toolId]) return false;
     const aggregate = aggregateRepositoryScopes && artifact.file.repositoryRoot !== artifact.file.workspaceRoot && /^(?:AGENTS(?:\.override)?\.md|CLAUDE\.md|\.claude\/CLAUDE\.md|\.github\/(?:copilot-instructions\.md|instructions\/.+\.instructions\.md))$/.test(artifact.file.repositoryRelative || '');
     if (!aggregate && !within(instructionScope(artifact), normalize(taskPath) || '.')) return false;
@@ -138,10 +139,10 @@ export function applicableInstructions(artifacts, toolId, taskPath = '.', toolMo
     return true;
   });
 }
-export function inspectInstructionReferences({ artifacts, files, readText, referenceStatus = (target, file): 'present' | 'missing' | 'excluded' | 'unreadable' => file ? 'present' : 'missing' }) {
+export function inspectInstructionReferences<F extends {relative:string}>({ artifacts, files, readText, referenceStatus = (target: string, file: Fields|undefined): 'present' | 'missing' | 'excluded' | 'unreadable' => file ? 'present' : 'missing' }: { artifacts: Fields[]; files: F[]; readText: (file:F)=>string; referenceStatus?: (target:string,file?:F)=>string }) {
   const byPath = new Map(files.map(file => [normalize(file.relative), file]));
-  const references = [], issues = [], visitedPaths = new Set(), completed = new Set();
-  const visit = (file, chain = [], toolIds = []) => {
+  const references: Fields[] = [], issues: Fields[] = [], visitedPaths = new Set(), completed = new Set();
+  const visit = (file: F, chain: string[] = [], toolIds: string[] = []) => {
     const source = normalize(file.relative);
     if (chain.includes(source)) { issues.push({ code: 'instruction_reference_cycle', path: source, chain: [...chain, source] }); return; }
     if (chain.length > 16) { issues.push({ code: 'instruction_reference_depth', path: source }); return; }
@@ -168,13 +169,13 @@ export function inspectInstructionReferences({ artifacts, files, readText, refer
   for (const artifact of artifacts.filter(item => item.category === 'behavior_contract' && item.activation !== 'shadowed_by_override')) visit(artifact.file, [], artifact.recognizedToolIds || []);
   return { references, issues, visited_paths: [...visitedPaths] };
 }
-export function analyzeInstructionLinks({ artifacts, targets, toolIds, readText, files = undefined, taskPath = '.', toolModes = {}, incomplete = false, intended = [], aggregateRepositoryScopes = false }) {
-  const bindings = [], gaps = [], references = [], records = [];
+export function analyzeInstructionLinks({ artifacts, targets, toolIds, readText, files = undefined, taskPath = '.', toolModes = {}, incomplete = false, intended = [], aggregateRepositoryScopes = false }: { artifacts: Fields[]; targets: Fields[]; toolIds: string[]; readText: (file:ScanFile)=>string; files?: ScanFile[]; taskPath?: string; toolModes?: Record<string,string>; incomplete?: boolean; intended?: Fields; aggregateRepositoryScopes?: boolean }) {
+  const bindings: Fields[] = [], gaps: Fields[] = [], references: Fields[] = [], records: Fields[] = [];
   if (!targets.length) return { bindings, gaps, references, records, task_path: taskPath, limitations: [] };
   const byPath = new Map((files || artifacts.map(item => item.file)).map(file => [normalize(file.relative), file]));
   const existingPaths = new Set([...byPath.keys()].flatMap(pathPrefixes));
-  const exists = target => existingPaths.has(target);
-  const targetPaths = new Set(targets.map(item => normalize(item.path)).filter(Boolean));
+  const exists = (target: string) => existingPaths.has(target);
+  const targetPaths = new Set(targets.map((item: Fields) => normalize(item.path)).filter(Boolean));
   const targetIds = new Map();
   for (const target of targets) {
     const key = normalize(target.path);
@@ -183,14 +184,14 @@ export function analyzeInstructionLinks({ artifacts, targets, toolIds, readText,
   }
   for (const toolId of toolIds) {
     const applicable = applicableInstructions(artifacts, toolId, taskPath, toolModes, aggregateRepositoryScopes);
-    const instructions = [];
+    const instructions: Fields[] = [];
     const budgetByRepository = new Map();
     if (toolId === 'codex') for (const root of applicable) {
       const scope = root.file.repositoryRoot || root.file.workspaceRoot || '.';
       let content; try { content = readText(root.file); } catch { continue; }
       budgetByRepository.set(scope, (budgetByRepository.get(scope) || 0) + Buffer.byteLength(content));
     }
-    const walk = (file, root, chain = [], citations = []) => {
+    const walk = (file: ScanFile, root: Fields, chain: string[] = [], citations: Fields[] = []) => {
       const source = normalize(file.relative);
       if (chain.includes(source) || chain.length > (toolId === 'claude_code' ? 4 : 16)) return;
       let content; try { content = readText(file); } catch { return; }
@@ -222,14 +223,14 @@ export function analyzeInstructionLinks({ artifacts, targets, toolIds, readText,
       }
     }
     for (const target of targets) {
-      const targetPath = normalize(target.path), candidates = [];
-      const workflow = intended.find(item => item.tool_id === toolId && normalize(item.path) === targetPath && within(item.scope || '.', taskPath));
+      const targetPath = normalize(target.path), candidates: Fields[] = [];
+      const workflow = intended.find((item: Fields) => item.tool_id === toolId && normalize(item.path) === targetPath && within(item.scope || '.', taskPath));
       const related = referencesByTarget.get(target.id) || [];
-      const operational = related.filter(item => item.command);
-      const conflict = related.some(item => item.negated);
+      const operational = related.filter((item: Fields) => item.command);
+      const conflict = related.some((item: Fields) => item.negated);
       for (const item of related) references.push({ tool_id: toolId, target_id: target.id, source_path: item.source, line: item.line, excerpt: compactExcerpt(item.excerpt), binding: !!item.command });
       for (const item of operational) {
-        if (item.resolved.outside || (files && !exists(item.resolved.path)) || conflict || item.command.conditions.some(condition => condition.type === 'unresolved') || incomplete || (budgetByRepository.get(item.root.file.repositoryRoot || item.root.file.workspaceRoot || '.') || 0) > 32768) continue;
+        if (item.resolved.outside || (files && !exists(item.resolved.path)) || conflict || item.command.conditions.some((condition: Fields) => condition.type === 'unresolved') || incomplete || (budgetByRepository.get(item.root.file.repositoryRoot || item.root.file.workspaceRoot || '.') || 0) > 32768) continue;
         // Several entry points on the same instruction line may resolve to one
         // collection. They express one contract, whose identity is line-based.
         if (candidates.some(candidate => candidate.source_path === item.source && candidate.line === item.line
@@ -243,9 +244,9 @@ export function analyzeInstructionLinks({ artifacts, targets, toolIds, readText,
       if (!candidates.length) gaps.push({ tool_id: toolId, target_id: target.id, status: incomplete ? 'insufficient_evidence' : 'not_evaluated', reason: 'no_demonstrated_binding', suggested_action: 'Nel file di istruzioni applicabile, specificare quando e come consultare la risorsa se necessaria; far revisionare condizioni ed eccezioni.' });
       if (!candidates.length && !workflow && !operational.length) continue;
       const base = { tool_id: toolId, target_id: target.id, scope: workflow?.scope || '.', conditions: [], exceptions: [], action: null, evidence: [], reference_chain: [], applicability: 'uncertain', required: workflow?.required ?? null, conflicts: conflict ? ['Possible negation requires semantic review'] : [], limitations: ['Absence from a limited grammar is not proof of contract absence.'] };
-      const status = candidates.length ? 'contract_present' : incomplete || conflict ? 'contract_uncertain' : operational.some(item => item.resolved.outside || (files && !exists(item.resolved.path))) ? 'contract_invalid' : workflow?.required === false ? 'contract_not_required' : 'contract_uncertain';
+      const status = candidates.length ? 'contract_present' : incomplete || conflict ? 'contract_uncertain' : operational.some((item: Fields) => item.resolved.outside || (files && !exists(item.resolved.path))) ? 'contract_invalid' : workflow?.required === false ? 'contract_not_required' : 'contract_uncertain';
       for (const candidate of candidates.length ? candidates : [null]) {
-        const record = { ...base, ...candidate, status };
+        const record: Fields = { ...base, ...candidate, status };
         record.id = 'contract_' + crypto.createHash('sha256').update(JSON.stringify([toolId, target.id, record.scope, record.reference_chain, record.line])).digest('hex').slice(0, 16);
         if (!records.some(item => item.id === record.id)) records.push(record);
       }

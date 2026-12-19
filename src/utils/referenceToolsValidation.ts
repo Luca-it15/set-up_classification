@@ -1,3 +1,4 @@
+import type { Fields, ComponentRow } from "../domain.ts";
 const SUPPORTED_TOOL_KEYS = new Set(['codex', 'claude_code', 'github_copilot']);
 const SUPPORTED_STATUSES = new Set(['none', 'undetermined', 'single', 'multiple', 'explicit', 'declared']);
 const ARRAY_FIELDS = [
@@ -8,12 +9,12 @@ const ARRAY_FIELDS = [
   'detected_tool_keys'
 ];
 
-const setEquals = (left, right) => left.size === right.size
+const setEquals = (left: Set<unknown>, right: Set<unknown>) => left.size === right.size
   && [...left].every(value => right.has(value));
 
-const duplicateValues = values => [...new Set(values.filter((value, index) => values.indexOf(value) !== index))];
+const duplicateValues = (values: Fields) => [...new Set(values.filter((value: string, index: number) => values.indexOf(value) !== index))];
 
-const displaySet = values => values.size ? [...values].sort().join(', ') : 'none';
+const displaySet = (values: Set<unknown>) => values.size ? [...values].sort().join(', ') : 'none';
 
 /**
  * Validate the semantic contract of the reference-tool v2 extension.
@@ -21,7 +22,7 @@ const displaySet = values => values.size ? [...values].sort().join(', ') : 'none
  * This intentionally lives in a browser-safe module so the command-line
  * validator and the report viewer enforce exactly the same state machine.
  */
-export function validateReferenceToolsExtension(document) {
+export function validateReferenceToolsExtension(document: Fields) {
   const extension = document?.extensions?.['ai-setup-classifier.reference-tools'];
   if (extension?.version !== '2.0') return [];
 
@@ -62,7 +63,7 @@ export function validateReferenceToolsExtension(document) {
     if (!SUPPORTED_TOOL_KEYS.has(key)) errors.push(`reference-tools key '${key}' is unsupported`);
   }
 
-  const componentById = new Map<string, { kind: string; subtype: string; properties?: { tool_id?: string; reference_role?: string } }>((document?.components || []).map(component => [component.id, component]));
+  const componentById = new Map<string, { kind: string; subtype: string; properties?: { tool_id?: string; reference_role?: string } }>((document?.components || []).map((component: ComponentRow) => [component.id, component]));
   for (const [index, id] of primaryIds.entries()) {
     const component = componentById.get(id);
     const key = primaryKeys[index];
@@ -89,9 +90,9 @@ export function validateReferenceToolsExtension(document) {
 
   const declaredPrimarySet = new Set(primaryIds);
   const componentPrimarySet = new Set((document?.components || [])
-    .filter(component => component.subtype === 'reference_ai_coding_tool'
+    .filter((component: ComponentRow) => component.subtype === 'reference_ai_coding_tool'
       && component.properties?.reference_role === 'primary')
-    .map(component => component.id));
+    .map((component: ComponentRow) => component.id));
   if (!setEquals(declaredPrimarySet, componentPrimarySet)) {
     errors.push(`reference-tools primary component set must exactly match primary_tool_ids (components: ${displaySet(componentPrimarySet)}; extension: ${displaySet(declaredPrimarySet)})`);
   }
@@ -117,8 +118,8 @@ export function validateReferenceToolsExtension(document) {
     case 'declared': {
       const declarations=data.declared_tools || [];
       if(!declarations.length)errors.push('Declared tool state requires declarations');
-      if(!setEquals(primaryKeySet,new Set(declarations.filter(item=>item.role==='primary').map(item=>item.id))))errors.push('Declared primary roles disagree');
-      if(!setEquals(applicableKeySet,new Set([...detectedKeys,...declarations.map(item=>item.id)])))errors.push('Declared applicable tools disagree');
+      if(!setEquals(primaryKeySet,new Set(declarations.filter((item: Fields)=>item.role==='primary').map((item: Fields)=>item.id))))errors.push('Declared primary roles disagree');
+      if(!setEquals(applicableKeySet,new Set([...detectedKeys,...declarations.map((item: Fields)=>item.id)])))errors.push('Declared applicable tools disagree');
       break;
     }
     case 'none':

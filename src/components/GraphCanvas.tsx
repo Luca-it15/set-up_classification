@@ -1,3 +1,4 @@
+import type { Fields } from "../domain.ts";
 import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import { recall } from "../graph/paths.ts";
 import { states } from "../utils/graphHistory.ts";
@@ -20,7 +21,7 @@ export function useViewport() {
   const size = () => window.innerWidth + "x" + window.innerHeight;
   const [viewport, setViewport] = useState(size);
   useEffect(() => {
-    let timer;
+    let timer: ReturnType<typeof setTimeout>;
     function resize() {
       clearTimeout(timer);
       timer = setTimeout(() => setViewport(size()), 100);
@@ -33,7 +34,7 @@ export function useViewport() {
   }, []);
   return viewport;
 }
-function FitGraph({ layoutId, padding }) {
+function FitGraph({ layoutId, padding }: { layoutId: string; padding: number }) {
   const { fitView, setViewport } = useReactFlow();
   const width = useStore((s) => s.width),
     height = useStore((s) => s.height);
@@ -58,8 +59,8 @@ export function Canvas({
   nodes,
   edges,
   ...props
-}) {
-  const last = useRef(null);
+}: { mini: boolean; ready: boolean; layoutId: string; padding: number; nodes: import('@xyflow/react').Node[]; edges: import('@xyflow/react').Edge[] } & import('@xyflow/react').ReactFlowProps) {
+  const last = useRef<{nodes:typeof nodes;edges:typeof edges;layoutId:string}|null>(null);
   useLayoutEffect(() => {
     if (ready) last.current = { nodes, edges, layoutId };
   }, [ready, nodes, edges, layoutId]);
@@ -113,17 +114,17 @@ function RouteEdge({
   style,
   markerEnd,
 }: EdgeProps<Edge<{ path: string; members: string[] }>>) {
-  const count = data.members.length;
+  const count = data!.members.length;
   const point = useMemo(() => {
     if (count < 2) return null;
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    path.setAttribute("d", data.path);
+    path.setAttribute("d", data!.path);
     return path.getPointAtLength(path.getTotalLength() / 2);
-  }, [count, data.path]);
+  }, [count, data!.path]);
   return (
     <BaseEdge
       id={id}
-      path={data.path}
+      path={data!.path}
       style={style}
       markerEnd={markerEnd}
       interactionWidth={14}
@@ -140,7 +141,7 @@ function RouteEdge({
       }}
       labelBgStyle={{
         fill: "var(--ui-raised)",
-        stroke: style.stroke,
+        stroke: style?.stroke,
         pointerEvents: "none",
       }}
     />
@@ -155,7 +156,7 @@ const icons = {
   codex: "M4 5l7 7-7 7m9-1h7",
   other: "M12 2L2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5",
 };
-function ResourceNode({ data }) {
+function ResourceNode({ data }: { data: Fields }) {
   const mark =
     data.toolId === "claude_code"
       ? siAnthropic
@@ -185,7 +186,7 @@ function ResourceNode({ data }) {
               strokeLinecap="round"
             >
               <path
-                d={icons[data.toolId] || icons[data.category] || icons.other}
+                d={icons[data.toolId as keyof typeof icons] || icons[data.category as keyof typeof icons] || icons.other}
               />
             </svg>
           )}
@@ -194,7 +195,7 @@ function ResourceNode({ data }) {
         {data.count != null && <b>{data.count}</b>}
       </div>
       <div className="awdf-node-description">
-        {data.status && <i style={{ background: states[data.status][1] }} />}
+        {data.status && <i style={{ background: states[data.status as keyof typeof states][1] }} />}
         {data.subtitle}
       </div>
       <Handle type="source" position={Position.Right} />
