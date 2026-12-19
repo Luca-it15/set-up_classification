@@ -8,9 +8,20 @@ dist/
 
 # Local scan output and workspace-specific settings (may contain private paths/data)
 ai-setup.json
+ai-setup.awdf
+ai-setup.html
 ai-setup-settings.json
 *-setup-report.json
 setup-scan-report.json
 
 # Local evaluator QA artifacts
 .tmp-evidence-checks/
+
+# Runtime reports may contain private task material
+.awdf-runs/
+setup-evaluation.json
+setup-evaluation.md
+prompt-run.json
+prompt-run.md
+assessment-draft.json
+run-context.json

@@ -13,7 +13,7 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            command: npm run test:description && npm run test:scanner
+            command: npm run typecheck && npm run test:description && npm run test:scanner
           - os: windows-latest
             command: npm test
     runs-on: ${{ matrix.os }}

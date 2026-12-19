@@ -6,7 +6,7 @@ Official-source verification date: **2026-08-17**
 
 This document defines how the classifier identifies, attributes and evaluates rule artifacts for OpenAI Codex, Anthropic Claude Code and GitHub Copilot. It deliberately separates a format's owner from every tool that can read that format, and separates behavioral guidance from controls enforced by a client at runtime.
 
-The tested machine registry and resolver live in [`scripts/lib/ai-tool-rules.mjs`](../scripts/lib/ai-tool-rules.mjs). This document remains the normative contract; unsupported checks must stay explicit as described below.
+The tested machine registry and resolver live in [`scripts/lib/ai-tool-rules.mts`](../scripts/lib/ai-tool-rules.mts). This document remains the normative contract; unsupported checks must stay explicit as described below.
 
 The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are normative.
 

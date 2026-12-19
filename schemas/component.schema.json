@@ -142,6 +142,9 @@
                     "enum": [
                       "intent",
                       "keyword",
+                      "path_glob",
+                      "directory_scope",
+                      "user_scope",
                       "requested_output",
                       "resource_type",
                       "file_type",
